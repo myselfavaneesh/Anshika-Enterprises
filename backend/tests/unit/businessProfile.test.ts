@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 
-import { encryptData, decryptData, maskSensitive } from '../../src/utils/crypto';
-import { validateGSTIN, UpdateBusinessProfileSchema } from '../../src/validators/businessProfile.validator';
-import { calculateProfileCompletion } from '../../src/controllers/businessProfile';
+import { encryptData, decryptData, maskSensitive } from '../../src/shared/utils/crypto';
+import { validateGSTIN, UpdateBusinessProfileSchema } from '../../src/modules/settings/businessProfile.validator';
+import { calculateProfileCompletion } from '../../src/modules/settings/businessProfile.controller';
 
 describe('Business Profile & Security Unit Tests', () => {
   describe('AES-256-GCM Bank Account Encryption', () => {
@@ -73,6 +73,31 @@ describe('Business Profile & Security Unit Tests', () => {
 
       const parsed = UpdateBusinessProfileSchema.safeParse(payload);
       expect(parsed.success).toBe(true);
+    });
+
+    it('accepts empty phone/alternatePhone and bare website domains from initial profile saves', () => {
+      const payload = {
+        businessName: 'Anshika Enterprises',
+        businessType: 'BOTH',
+        phone: '',
+        alternatePhone: '',
+        email: '',
+        website: 'www.anshikaenterprises.com',
+        state: 'Uttar Pradesh',
+        stateCode: '09',
+        pincode: '',
+        gstin: '',
+        pan: '',
+        ifscCode: '',
+        accountNumber: '',
+        defaultHsn: '',
+      };
+
+      const parsed = UpdateBusinessProfileSchema.safeParse(payload);
+      expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        expect(parsed.data.website).toBe('https://www.anshikaenterprises.com');
+      }
     });
   });
 

@@ -178,16 +178,32 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
   });
 
   return (
-    <div className="bg-white text-black p-4 md:p-8 w-[210mm] min-h-[297mm] mx-auto text-xs shadow-lg print:shadow-none print:p-[10mm]" style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div className="invoice-a4-sheet bg-white text-black p-[10mm] w-[210mm] min-h-[297mm] mx-auto text-xs shadow-lg box-border flex flex-col print:shadow-none print:m-0 print:w-[210mm] print:min-h-[296mm] print:p-[10mm]" style={{ fontFamily: 'Inter, sans-serif' }}>
       {/* Print styles */}
       <style>{`
         @media print {
-          @page { size: A4; margin: 0; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: white; }
-          .no-print { display: none; }
+          @page { size: A4 portrait; margin: 0; }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 210mm;
+            background: white !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .invoice-a4-sheet {
+            width: 210mm !important;
+            min-height: 296mm !important;
+            margin: 0 !important;
+            padding: 10mm !important;
+            box-shadow: none !important;
+          }
+          .no-print { display: none !important; }
         }
         table, th, td { border: 1px solid black; border-collapse: collapse; }
         th, td { padding: 4px 8px; }
+        .invoice-spacer-row { height: 100%; }
+        .invoice-spacer-row td { height: 100%; min-height: 32px; }
       `}</style>
 
       {/* Header */}
@@ -281,7 +297,8 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
       </div>
 
       {/* Main Table */}
-      <table className="w-full mb-0 border-b-0 border-t-0">
+      <div className="flex-1 flex flex-col">
+      <table className="w-full flex-1 mb-0 border-b-0 border-t-0" style={{ height: '100%' }}>
         <thead>
           <tr>
             <th className="w-8">SN</th>
@@ -400,8 +417,8 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
             </tr>
             );
           })}
-          {/* Fill empty space if few items */}
-          <tr className="h-24">
+          {/* Fill empty space to span full A4 height */}
+          <tr className="invoice-spacer-row">
             <td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td>
             {isGST && (isInterState ? <><td className="border-y-0"></td><td className="border-y-0"></td></> : <><td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td><td className="border-y-0"></td></>)}
             <td className="border-y-0"></td>
@@ -480,6 +497,7 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
           </tr>
         </tbody>
       </table>
+      </div>
 
       {/* HSN-wise Tax Summary Table (GST Compliance) */}
       {isGST && hsnSummary.length > 0 && (

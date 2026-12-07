@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 
-import { forbidRole } from '../../src/middleware/auth';
-import { ROLE_PRESETS } from '../../src/controllers/staff';
+import { forbidRole } from '../../src/core/security/auth.middleware';
+import { ROLE_PRESETS } from '../../src/modules/staff/staff.constants';
 
 describe('Staff Role & Profit Restriction Unit Tests', () => {
   describe('forbidRole Middleware', () => {

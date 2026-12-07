@@ -112,8 +112,6 @@ model Customer {
 
   quotations    Quotation[]
   sales         Sale[]
-  saleReturns   SaleReturn[]
-  subscriptions Subscription[]
 
   @@index([phone])
   @@index([name])
@@ -335,7 +333,6 @@ model Sale {
 
   saleItems     SaleItem[]
   saleServices  SaleService[]
-  saleReturns   SaleReturn[]
   productUnits  ProductUnit[]
   salePayments  SalePayment[]
   comboGroups   SaleComboGroup[]
@@ -361,22 +358,6 @@ model SalePayment {
   updatedAt          DateTime @updatedAt
 
   @@index([saleId])
-}
-
-model Subscription {
-  id              String   @id @default(uuid())
-  customerId      String
-  customer        Customer @relation(fields: [customerId], references: [id])
-  planName        String
-  billingInterval String   // 'MONTHLY' | 'YEARLY'
-  amount          Decimal  @db.Decimal(12, 2)
-  startDate       DateTime
-  nextBillingDate DateTime
-  status          String   @default("ACTIVE") // 'ACTIVE' | 'CANCELLED' | 'PAUSED'
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  @@index([customerId])
 }
 
 model SaleItem {
@@ -406,24 +387,6 @@ model SaleItem {
 
   @@index([saleId])
   @@index([productId])
-}
-
-model SaleReturn {
-  id             String   @id @default(uuid())
-  returnNumber   String   @unique
-  originalSaleId String
-  originalSale   Sale     @relation(fields: [originalSaleId], references: [id])
-  customerId     String
-  customer       Customer @relation(fields: [customerId], references: [id])
-  refundAmount   Decimal  @db.Decimal(12, 2)
-  notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  deletedAt      DateTime?
-
-  @@index([originalSaleId])
-  @@index([customerId])
-  @@index([deletedAt])
 }
 
 model SaleService {

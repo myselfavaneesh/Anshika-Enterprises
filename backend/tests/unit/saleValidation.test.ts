@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { CreateSaleSchema } from '../../src/validators/sale.validator';
+import { CreateSaleSchema } from '../../src/modules/sales/sale.validator';
 
 describe('Sale Zod Validation & Composition Scheme (Unit Tests)', () => {
   it('validates a valid Composition Bill of Supply payload', () => {

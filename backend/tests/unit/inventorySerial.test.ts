@@ -1,9 +1,9 @@
 /// <reference types="jest" />
 
-import { updateSerial, deleteSerial } from '../../src/controllers/inventory';
-import prisma from '../../src/prisma';
+import { updateSerial, deleteSerial } from '../../src/modules/inventory/inventory.controller';
+import prisma from '../../src/core/database/prisma';
 
-jest.mock('../../src/prisma', () => ({
+jest.mock('../../src/core/database/prisma', () => ({
   __esModule: true,
   default: {
     productUnit: {

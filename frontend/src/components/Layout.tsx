@@ -28,6 +28,9 @@ import {
   ScanBarcode,
   BarChart3,
   Settings,
+  Building2,
+  ClipboardList,
+  ClipboardCheck,
 } from 'lucide-react';
 
 const Layout = () => {
@@ -67,20 +70,23 @@ const Layout = () => {
     { name: 'Categories', href: '/categories', icon: ListTree, permission: 'categories:view' },
     { name: 'Inventory', href: '/inventory', icon: Warehouse, permission: 'inventory:view' },
     { name: 'Serial Lookup', href: '/serial-lookup', icon: ScanBarcode, permission: 'inventory:view' },
+    { name: 'Warehouses', href: '/warehouses', icon: Building2, permission: 'inventory:view' },
+    { name: 'Stock Audits', href: '/inventory-audits', icon: ClipboardCheck, permission: 'inventory:view' },
     { name: 'Khata Book', href: '/parties', icon: Users, permission: 'parties:view' },
     { name: 'Purchases', href: '/purchases', icon: ShoppingBag, permission: 'purchases:view' },
+    { name: 'Purchase Orders', href: '/purchase-orders', icon: ClipboardList, permission: 'purchases:view' },
     { name: 'Sales', href: '/sales', icon: ShoppingCart, permission: 'sales:view' },
     { name: 'Quotations', href: '/quotations', icon: FileText, permission: 'quotations:view' },
     { name: 'Expenses', href: '/expenses', icon: Receipt, permission: 'expenses:view' },
     { name: 'Reports', href: '/reports', icon: BarChart3, permission: 'reports:view' },
     // Business Settings — accessible to admin & manager
-    ...(isAdmin || user?.role === 'manager' ? [{ name: 'Business Settings', href: '/settings/business-profile', icon: Settings, permission: 'dashboard:view' }] : []),
+    ...(isAdmin || user?.role === 'manager' ? [{ name: 'Business Settings', href: '/settings/business-profile', icon: Settings, permission: '' }] : []),
     // Staff Management — admin only
     ...(isAdmin ? [{ name: 'Staff', href: '/staff', icon: Shield, permission: 'staff:view' }] : []),
   ];
 
   // Filter navigation to only show items user has permission for
-  const navigation = allNavigation.filter((item) => hasPermission(item.permission));
+  const navigation = allNavigation.filter((item) => !item.permission || hasPermission(item.permission));
 
   // Get user initials for avatar
   const initials = user.name
@@ -182,13 +188,20 @@ const Layout = () => {
 
           {/* User card */}
           <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-sm">
-              {initials}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{user.name}</p>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate capitalize">{user.role}</p>
-            </div>
+            <Link
+              to="/profile"
+              onClick={() => setSidebarOpen(false)}
+              title="Profile & Security Settings"
+              className="flex items-center gap-2.5 flex-1 min-w-0 hover:opacity-80 transition-opacity"
+            >
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-sm">
+                {initials}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{user.name}</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate capitalize">{user.role}</p>
+              </div>
+            </Link>
             <button
               onClick={logout}
               title="Logout"

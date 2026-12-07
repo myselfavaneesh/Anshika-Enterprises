@@ -1,6 +1,6 @@
 /// <reference types="jest" />
-import cacheService from '../../src/services/cacheService';
-import { maskSensitive, encryptData, decryptData } from '../../src/utils/crypto';
+import cacheService from '../../src/core/cache/cacheService';
+import { maskSensitive, encryptData, decryptData } from '../../src/shared/utils/crypto';
 
 describe('Tenant Isolation & Security Hardening Unit Tests', () => {
   describe('Multi-Tenant Cache Key Scoping', () => {

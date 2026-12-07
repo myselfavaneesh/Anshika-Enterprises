@@ -1,4 +1,4 @@
-import api from '../services/api';
+import apiClient from '../core/api/client';
 
 /**
  * Normalizes Indian and international phone numbers for WhatsApp API.
@@ -184,14 +184,20 @@ export const sharePdfOnWhatsApp = async (params: {
   const filename = `${type === 'sale' ? 'Invoice' : 'Quotation'}-${cleanDocNumber}.pdf`;
 
   let pdfBlob: Blob | null = null;
-  try {
-    const endpoint = type === 'sale' ? `/sales/${id}/invoice` : `/quotations/${id}/pdf`;
-    const res = await api.get(endpoint, { responseType: 'blob' });
-    pdfBlob = new Blob([res.data], { type: 'application/pdf' });
-  } catch {
+  const hasToken = Boolean(localStorage.getItem('token'));
+  if (hasToken) {
+    try {
+      const endpoint = type === 'sale' ? `/sales/${id}/invoice` : `/quotations/${id}/pdf`;
+      const res = await apiClient.get(endpoint, { responseType: 'blob' });
+      pdfBlob = new Blob([res.data], { type: 'application/pdf' });
+    } catch {
+      // Fall through to public endpoint
+    }
+  }
+  if (!pdfBlob) {
     try {
       const publicEndpoint = type === 'sale' ? `/public/sales/${id}/invoice` : `/public/quotations/${id}/pdf`;
-      const res = await api.get(publicEndpoint, { responseType: 'blob' });
+      const res = await apiClient.get(publicEndpoint, { responseType: 'blob' });
       pdfBlob = new Blob([res.data], { type: 'application/pdf' });
     } catch {
       // Both API calls failed. Fallback to just sharing the web link

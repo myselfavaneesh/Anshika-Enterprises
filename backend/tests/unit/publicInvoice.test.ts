@@ -1,4 +1,4 @@
-import { normalizeWhatsAppPhone, formatWhatsAppSaleMessage } from '../../src/utils/whatsappHelper';
+import { normalizeWhatsAppPhone, formatWhatsAppSaleMessage } from '../../src/shared/utils/whatsappHelper';
 
 describe('WhatsApp Direct Sharing & Phone Normalization Unit Tests', () => {
   describe('normalizeWhatsAppPhone', () => {
@@ -81,7 +81,7 @@ describe('WhatsApp Direct Sharing & Phone Normalization Unit Tests', () => {
 
   describe('formatPaymentMode and PDF Payment Breakdown', () => {
     it('properly formats SCRAP and other payment modes', () => {
-      const { formatPaymentMode } = require('../../src/services/invoice/pdfGenerator');
+      const { formatPaymentMode } = require('../../src/modules/documents/pdf/pdfGenerator');
       expect(formatPaymentMode('SCRAP')).toBe('Scrap (Old Battery)');
       expect(formatPaymentMode('CASH')).toBe('Cash');
       expect(formatPaymentMode('UPI')).toBe('UPI');
@@ -89,7 +89,7 @@ describe('WhatsApp Direct Sharing & Phone Normalization Unit Tests', () => {
     });
 
     it('renders payment breakdown with Scrap in PDF template HTML', () => {
-      const { getTemplateHTML } = require('../../src/services/invoice/pdfGenerator');
+      const { getTemplateHTML } = require('../../src/modules/documents/pdf/pdfGenerator');
       const mockSale = {
         invoiceNumber: 'INV-2026-9999',
         documentType: 'TAX_INVOICE',

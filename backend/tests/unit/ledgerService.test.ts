@@ -5,7 +5,7 @@ import {
   computeSupplierRunningBalances,
   CustomerLedgerEntry,
   SupplierLedgerEntry,
-} from '../../src/services/ledgerService';
+} from '../../src/modules/parties/ledger.service';
 
 describe('Khata Ledger Service (Unit Tests)', () => {
   describe('Customer Running Balance Calculation', () => {

@@ -34,8 +34,6 @@ const Reports = lazy(() => import('./pages/Reports'));
 const Warehouses = lazy(() => import('./pages/Warehouses'));
 const PurchaseOrders = lazy(() => import('./pages/PurchaseOrders'));
 const InventoryAudits = lazy(() => import('./pages/InventoryAudits'));
-const SaleReturns = lazy(() => import('./pages/SaleReturns'));
-const Subscriptions = lazy(() => import('./pages/Subscriptions'));
 const SerialLookup = lazy(() => import('./pages/SerialLookup'));
 
 function PageLoader() {
@@ -73,13 +71,16 @@ function App() {
               <Route path="sales" element={<ProtectedRoute permission="sales:view"><Sales /></ProtectedRoute>} />
               <Route path="sales/new" element={<ProtectedRoute permission="sales:create"><NewSale /></ProtectedRoute>} />
               <Route path="sales/:id/edit" element={<ProtectedRoute permission="sales:edit"><EditSale /></ProtectedRoute>} />
+              <Route path="sales/edit/:id" element={<ProtectedRoute permission="sales:edit"><EditSale /></ProtectedRoute>} />
               <Route path="purchases" element={<ProtectedRoute permission="purchases:view"><Purchases /></ProtectedRoute>} />
               <Route path="purchases/new" element={<ProtectedRoute permission="purchases:create"><NewPurchase /></ProtectedRoute>} />
               <Route path="purchases/:id/edit" element={<ProtectedRoute permission="purchases:edit"><EditPurchase /></ProtectedRoute>} />
+              <Route path="purchases/edit/:id" element={<ProtectedRoute permission="purchases:edit"><EditPurchase /></ProtectedRoute>} />
               <Route path="/quotations" element={<ProtectedRoute permission="quotations:view"><Quotations /></ProtectedRoute>} />
               <Route path="/quotations/new" element={<ProtectedRoute permission="quotations:create"><NewQuotation /></ProtectedRoute>} />
               <Route path="/quotations/:id" element={<ProtectedRoute permission="quotations:view"><EditQuotation /></ProtectedRoute>} />
               <Route path="/quotations/:id/edit" element={<ProtectedRoute permission="quotations:view"><EditQuotation /></ProtectedRoute>} />
+              <Route path="/quotations/edit/:id" element={<ProtectedRoute permission="quotations:view"><EditQuotation /></ProtectedRoute>} />
               <Route path="staff" element={<ProtectedRoute permission="staff:view" adminOnly><StaffManagement /></ProtectedRoute>} />
               <Route path="profile" element={<ProfileSettings />} />
               <Route path="settings" element={<BusinessProfileSettings />} />
@@ -89,8 +90,6 @@ function App() {
               <Route path="warehouses" element={<ProtectedRoute permission="inventory:view"><Warehouses /></ProtectedRoute>} />
               <Route path="purchase-orders" element={<ProtectedRoute permission="purchases:view"><PurchaseOrders /></ProtectedRoute>} />
               <Route path="inventory-audits" element={<ProtectedRoute permission="inventory:view"><InventoryAudits /></ProtectedRoute>} />
-              <Route path="returns" element={<ProtectedRoute permission="sales:view"><SaleReturns /></ProtectedRoute>} />
-              <Route path="subscriptions" element={<ProtectedRoute permission="sales:view"><Subscriptions /></ProtectedRoute>} />
               <Route path="serial-lookup" element={<ProtectedRoute permission="inventory:view"><SerialLookup /></ProtectedRoute>} />
             </Route>
             

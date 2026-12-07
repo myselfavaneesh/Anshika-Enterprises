@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { calculateLineTax, allocateComboItems, calculateInvoiceTotals } from '../../src/services/gstService';
+import { calculateLineTax, allocateComboItems, calculateInvoiceTotals } from '../../src/shared/services/gst.service';
 
 describe('GST Calculation Service (Unit Tests)', () => {
   describe('calculateLineTax', () => {

@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { CustomerSchema, SupplierSchema } from '../../src/validators';
+import { CustomerSchema, SupplierSchema } from '../../src/modules/parties/party.validator';
 
 describe('Party (Customer & Supplier) Validation Unit Tests', () => {
   describe('CustomerSchema', () => {

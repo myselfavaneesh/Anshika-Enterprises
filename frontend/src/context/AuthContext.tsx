@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import api from '../services/api';
+import { AuthModel } from '../models/auth.model';
 
 interface User {
   _id: string;
@@ -66,7 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     if (token) {
       try {
-        await api.post('/auth/logout');
+        await AuthModel.logout();
       } catch (e) {
         console.error('Logout failed on backend', e);
       }
