@@ -1,6 +1,6 @@
 import prisma, { PrismaTransactionClient } from '../../core/database/prisma';
 
-export type SequenceEntityType = 'sale' | 'quotation' | 'purchaseOrder' | 'transfer';
+export type SequenceEntityType = 'sale' | 'quotation' | 'purchaseOrder';
 
 export function buildFinancialYearPrefix(basePrefix: string, date = new Date()): string {
   const year = date.getFullYear().toString().slice(-2);
@@ -60,16 +60,6 @@ export async function getNextSequenceNumber(
     });
     if (latest) {
       const num = parseInt(latest.poNumber.replace(prefix, ''), 10);
-      if (!Number.isNaN(num)) maxNum = num;
-    }
-  } else if (entityType === 'transfer') {
-    const latest = await client.stockTransfer.findFirst({
-      where: { transferNumber: { startsWith: prefix } },
-      orderBy: { transferNumber: 'desc' },
-      select: { transferNumber: true },
-    });
-    if (latest) {
-      const num = parseInt(latest.transferNumber.replace(prefix, ''), 10);
       if (!Number.isNaN(num)) maxNum = num;
     }
   }

@@ -350,7 +350,6 @@ export class InventoryService {
         supplier: true,
         sale: { include: { customer: true } },
         saleItem: true,
-        warehouse: true,
       },
     });
 
@@ -381,9 +380,6 @@ export class InventoryService {
               ? { _id: unit.product.category.id, id: unit.product.category.id, name: unit.product.category.name }
               : null,
           }
-        : null,
-      warehouse: unit.warehouse
-        ? { _id: unit.warehouse.id, id: unit.warehouse.id, name: unit.warehouse.name }
         : null,
       purchaseInfo: null,
       saleInfo: null,

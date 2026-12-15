@@ -1,14 +1,22 @@
 import prisma from '../../core/database/prisma';
+import cacheService from '../../core/cache/cacheService';
 import { BadRequestError, NotFoundError } from '../../core/database/errors';
 import { mapEntityId } from '../../shared/utils/mapper';
 import { CategoryInput } from './catalog.validator';
 
 export class CategoryService {
   static async listCategories() {
-    const categories = await prisma.category.findMany({
-      orderBy: { name: 'asc' },
-    });
-    return mapEntityId(categories);
+    return cacheService.getOrSet(
+      'default-tenant',
+      'categories:list',
+      async () => {
+        const categories = await prisma.category.findMany({
+          orderBy: { name: 'asc' },
+        });
+        return mapEntityId(categories);
+      },
+      { ttlSeconds: 300, tags: ['categories'] }
+    );
   }
 
   static async createCategory(data: CategoryInput) {

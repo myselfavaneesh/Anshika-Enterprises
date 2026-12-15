@@ -1,4 +1,5 @@
 import prisma, { withTransaction } from '../../core/database/prisma';
+import cacheService from '../../core/cache/cacheService';
 import { BadRequestError, NotFoundError } from '../../core/database/errors';
 import { buildPaginationMeta, parsePagination, parseSort } from '../../core/database/pagination';
 import { shieldProductForStaff } from '../../core/security/staffShield';
@@ -13,83 +14,91 @@ export class ProductService {
   static async listProducts(query: Record<string, any>, isStaff: boolean) {
     const { page, limit, skip } = parsePagination(query, { defaultLimit: 10, maxLimit: 10000 });
     const allowedSort = isStaff ? STAFF_SORT_FIELDS : ADMIN_SORT_FIELDS;
-    const { orderBy } = parseSort(query, allowedSort, 'createdAt', 'asc');
+    const { field, order, orderBy } = parseSort(query, allowedSort, 'createdAt', 'asc');
 
     const categoryId = typeof query.categoryId === 'string' && query.categoryId ? query.categoryId : undefined;
     const search = typeof query.q === 'string' && query.q.trim() ? query.q.trim() : undefined;
-
-    const where: Record<string, any> = {};
-    if (categoryId) {
-      where.categoryId = categoryId;
-    }
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { sku: { contains: search, mode: 'insensitive' } },
-      ];
-    }
-
     const lite = query.lite === 'true';
 
-    if (lite) {
-      const [total, products] = await Promise.all([
-        prisma.product.count({ where }),
-        prisma.product.findMany({
-          where,
-          select: {
-            id: true,
-            name: true,
-            sku: true,
-            categoryId: true,
-            hsnCode: true,
-            unit: true,
-            gstRate: true,
-            lowStockThreshold: true,
-            sellingPrice: true,
-            isGstInclusive: true,
-            wattage: true,
-            trackSerials: true,
-          },
-          orderBy,
-          skip,
-          take: limit,
-        }),
-      ]);
+    const cacheKey = `products:${lite ? 'lite' : 'full'}:${isStaff ? 'staff' : 'admin'}:${page}:${limit}:${field}:${order}:${categoryId || ''}:${search || ''}`;
 
-      return {
-        data: products.map((p) => mapEntityId(p)),
-        pagination: buildPaginationMeta(total, page, limit),
-      };
-    }
+    return cacheService.getOrSet(
+      'default-tenant',
+      cacheKey,
+      async () => {
+        const where: Record<string, any> = {};
+        if (categoryId) {
+          where.categoryId = categoryId;
+        }
+        if (search) {
+          where.OR = [
+            { name: { contains: search, mode: 'insensitive' } },
+            { sku: { contains: search, mode: 'insensitive' } },
+          ];
+        }
 
-    const [total, products] = await Promise.all([
-      prisma.product.count({ where }),
-      prisma.product.findMany({
-        where,
-        include: {
-          category: { select: { id: true, name: true } },
-          inventories: { select: { quantity: true } },
-          _count: {
-            select: { productUnits: { where: { status: 'IN_STOCK' } } },
-          },
-        },
-        orderBy,
-        skip,
-        take: limit,
-      }),
-    ]);
+        if (lite) {
+          const [total, products] = await Promise.all([
+            prisma.product.count({ where }),
+            prisma.product.findMany({
+              where,
+              select: {
+                id: true,
+                name: true,
+                sku: true,
+                categoryId: true,
+                hsnCode: true,
+                unit: true,
+                gstRate: true,
+                lowStockThreshold: true,
+                sellingPrice: true,
+                isGstInclusive: true,
+                wattage: true,
+                trackSerials: true,
+              },
+              orderBy,
+              skip,
+              take: limit,
+            }),
+          ]);
 
-    const data = products.map((p) => {
-      const { category, inventories, _count, ...rest } = p as any;
-      const stock = p.trackSerials ? (_count?.productUnits || 0) : (inventories?.quantity || 0);
-      const mapped = mapEntityId({ ...rest, stock, categoryId: category });
-      return shieldProductForStaff(mapped, isStaff);
-    });
+          return {
+            data: products.map((p) => mapEntityId(p)),
+            pagination: buildPaginationMeta(total, page, limit),
+          };
+        }
 
-    return {
-      data,
-      pagination: buildPaginationMeta(total, page, limit),
-    };
+        const [total, products] = await Promise.all([
+          prisma.product.count({ where }),
+          prisma.product.findMany({
+            where,
+            include: {
+              category: { select: { id: true, name: true } },
+              inventories: { select: { quantity: true } },
+              _count: {
+                select: { productUnits: { where: { status: 'IN_STOCK' } } },
+              },
+            },
+            orderBy,
+            skip,
+            take: limit,
+          }),
+        ]);
+
+        const data = products.map((p) => {
+          const { category, inventories, _count, ...rest } = p as any;
+          const stock = p.trackSerials ? (_count?.productUnits || 0) : (inventories?.quantity || 0);
+          const mapped = mapEntityId({ ...rest, stock, categoryId: category });
+          return shieldProductForStaff(mapped, isStaff);
+        });
+
+        return {
+          data,
+          pagination: buildPaginationMeta(total, page, limit),
+        };
+      },
+      { ttlSeconds: 120, tags: ['products'] }
+    );
   }
 
   static async createProduct(data: ProductInput, isStaff: boolean) {
@@ -168,17 +177,16 @@ export class ProductService {
       throw new NotFoundError('Product not found');
     }
 
-    const [saleCount, purchaseCount, quotationCount, poCount, auditCount] = await Promise.all([
+    const [saleCount, purchaseCount, quotationCount, poCount] = await Promise.all([
       prisma.saleItem.count({ where: { productId: id } }),
       prisma.purchaseItem.count({ where: { productId: id } }),
       prisma.quotationItem.count({ where: { productId: id } }),
       prisma.purchaseOrderItem.count({ where: { productId: id } }),
-      prisma.inventoryAuditItem.count({ where: { productId: id } }),
     ]);
 
-    if (saleCount > 0 || purchaseCount > 0 || quotationCount > 0 || poCount > 0 || auditCount > 0) {
+    if (saleCount > 0 || purchaseCount > 0 || quotationCount > 0 || poCount > 0) {
       throw new BadRequestError(
-        'Cannot delete product because it is referenced in existing sales, purchases, quotations, or audits.'
+        'Cannot delete product because it is referenced in existing sales, purchases, quotations, or purchase orders.'
       );
     }
 

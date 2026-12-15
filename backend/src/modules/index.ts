@@ -5,8 +5,6 @@ import businessProfileRoutes from './settings/businessProfile.routes';
 import categoryRoutes from './catalog/category.routes';
 import productRoutes from './catalog/product.routes';
 import inventoryRoutes from './inventory/inventory.routes';
-import warehouseRoutes from './inventory/warehouse.routes';
-import inventoryAuditRoutes from './inventory/audit.routes';
 import customerRoutes from './parties/customer.routes';
 import supplierRoutes from './parties/supplier.routes';
 import paymentRoutes from './parties/payment.routes';
@@ -31,8 +29,6 @@ export function registerModules(app: Express): void {
   app.use('/api/products', productRoutes);
 
   app.use('/api/inventory', inventoryRoutes);
-  app.use('/api/warehouses', warehouseRoutes);
-  app.use('/api/inventory-audits', inventoryAuditRoutes);
 
   app.use('/api/customers', customerRoutes);
   app.use('/api/suppliers', supplierRoutes);

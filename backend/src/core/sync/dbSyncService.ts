@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
 import { logger } from '../logger/logger';
+import { invalidateCacheForModels } from '../cache/cacheInvalidation';
 
 type SyncStrategy = 'timestamp' | 'sequence' | 'session' | 'append_only' | 'child_items';
 
@@ -13,7 +14,7 @@ interface ModelSyncConfig {
 }
 
 /**
- * Strict topological order (parents before children) for all 33 Prisma models.
+ * Strict topological order (parents before children) for all 28 Prisma models.
  * Inserts/updates run forward (0..N-1); deletes run in reverse (N-1..0).
  */
 const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
@@ -22,7 +23,6 @@ const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
   { delegate: 'customer', strategy: 'timestamp' },
   { delegate: 'supplier', strategy: 'timestamp' },
   { delegate: 'expenseCategory', strategy: 'timestamp' },
-  { delegate: 'warehouse', strategy: 'timestamp' },
   { delegate: 'invoiceSequence', strategy: 'sequence' },
   { delegate: 'businessProfile', strategy: 'timestamp' },
   { delegate: 'payment', strategy: 'timestamp' },
@@ -35,8 +35,6 @@ const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
   { delegate: 'purchaseOrder', strategy: 'timestamp' },
   { delegate: 'quotation', strategy: 'timestamp' },
   { delegate: 'sale', strategy: 'timestamp' },
-  { delegate: 'stockTransfer', strategy: 'timestamp' },
-  { delegate: 'inventoryAudit', strategy: 'timestamp' },
 
   { delegate: 'inventory', strategy: 'timestamp' },
   { delegate: 'inventoryTransaction', strategy: 'timestamp' },
@@ -47,12 +45,10 @@ const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
   { delegate: 'saleComboGroup', strategy: 'timestamp' },
   { delegate: 'saleService', strategy: 'timestamp' },
   { delegate: 'salePayment', strategy: 'timestamp' },
-  { delegate: 'inventoryAuditItem', strategy: 'child_items', parentDelegate: 'inventoryAudit', parentFkField: 'auditId' },
 
   { delegate: 'quotationItem', strategy: 'timestamp' },
   { delegate: 'saleItem', strategy: 'timestamp' },
   { delegate: 'productUnit', strategy: 'timestamp' },
-  { delegate: 'stockTransferItem', strategy: 'child_items', parentDelegate: 'stockTransfer', parentFkField: 'transferId' },
 ];
 
 const SYNC_STATE_PATH = path.join(__dirname, '../../../logs/.sync-state.json');
@@ -434,11 +430,19 @@ export async function runSync(requestedMode: 'push' | 'bidirectional' = 'bidirec
         ? MODEL_SYNC_ORDER.filter((m) => activeDirty.has(m.delegate) || m.strategy === 'child_items')
         : MODEL_SYNC_ORDER;
 
+    const pulledModels: string[] = [];
     for (const cfg of modelsToProcess) {
       const res = await syncTimestampModel(cfg, local, remote, mode, baselineMs, parentWinners);
       totalPushed += res.pushed;
       totalPulled += res.pulled;
       totalDeleted += res.deleted;
+      if (res.pulled > 0) {
+        pulledModels.push(cfg.delegate);
+      }
+    }
+
+    if (pulledModels.length > 0) {
+      await invalidateCacheForModels(pulledModels);
     }
 
     // Clear processed dirty/delete markers (preserve any added while sync was running)

@@ -14,10 +14,11 @@ export class DashboardService {
     const scopedTenant = tenantId || 'default-tenant';
     const cacheKey = `dashboard:${isStaff ? 'staff' : 'admin'}:${query.startDate || ''}:${query.endDate || ''}`;
 
-    const cached = await cacheService.get(scopedTenant, cacheKey);
-    if (cached) return cached;
-
-    const now = new Date();
+    return cacheService.getOrSet(
+      scopedTenant,
+      cacheKey,
+      async () => {
+        const now = new Date();
     const today = new Date(now);
     today.setHours(0, 0, 0, 0);
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -288,7 +289,9 @@ export class DashboardService {
       }),
     };
 
-    await cacheService.set(scopedTenant, cacheKey, result, 30);
-    return result;
+        return result;
+      },
+      { ttlSeconds: 60, tags: ['dashboard'] }
+    );
   }
 }

@@ -22,7 +22,6 @@ export const ProductSchema = z.object({
 
 export const StockAdjustmentSchema = z.object({
   productId: z.string().min(1, 'productId is required'),
-  warehouseId: z.string().min(1, 'warehouseId is required'),
   type: z.enum(['IN', 'OUT']),
   quantity: z.number().int().positive('quantity must be positive'),
   notes: z.string().max(500).optional().nullable(),

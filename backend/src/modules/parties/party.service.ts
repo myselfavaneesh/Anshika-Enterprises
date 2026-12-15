@@ -1,4 +1,5 @@
 import prisma from '../../core/database/prisma';
+import cacheService from '../../core/cache/cacheService';
 import { BadRequestError, NotFoundError } from '../../core/database/errors';
 import { mapEntityId } from '../../shared/utils/mapper';
 import { CustomerInput, SupplierInput } from './party.validator';
@@ -53,25 +54,33 @@ export class PartyService {
   }
 
   static async list(kind: PartyKind, lite = false) {
-    const rows = await this.getDelegate(kind).findMany({
-      where: { deletedAt: null },
-      ...(lite
-        ? {
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              gstNumber: true,
-              state: true,
-              stateCode: true,
-              creditLimit: true,
-              outstandingBalance: true,
-            },
-          }
-        : {}),
-      orderBy: { name: 'asc' },
-    });
-    return mapEntityId(rows);
+    const cacheKey = `parties:${kind}:${lite ? 'lite' : 'full'}`;
+    return cacheService.getOrSet(
+      'default-tenant',
+      cacheKey,
+      async () => {
+        const rows = await this.getDelegate(kind).findMany({
+          where: { deletedAt: null },
+          ...(lite
+            ? {
+                select: {
+                  id: true,
+                  name: true,
+                  phone: true,
+                  gstNumber: true,
+                  state: true,
+                  stateCode: true,
+                  creditLimit: true,
+                  outstandingBalance: true,
+                },
+              }
+            : {}),
+          orderBy: { name: 'asc' },
+        });
+        return mapEntityId(rows);
+      },
+      { ttlSeconds: 120, tags: ['parties'] }
+    );
   }
 
   static async create(kind: PartyKind, data: CustomerInput | SupplierInput) {

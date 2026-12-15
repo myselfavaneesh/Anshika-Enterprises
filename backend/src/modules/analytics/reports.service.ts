@@ -1,7 +1,14 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../core/database/prisma';
+import cacheService from '../../core/cache/cacheService';
 import { parseDateRange } from '../../core/database/pagination';
 import { calculateSaleProfit } from '../sales/sale.profit';
+
+const REPORTS_CACHE_TTL_SECONDS = 120;
+
+function reportCacheKey(name: string, startDate?: string, endDate?: string, extra?: string): string {
+  return `reports:${name}:${startDate || ''}:${endDate || ''}${extra ? `:${extra}` : ''}`;
+}
 
 function buildSqlDateFilter(column: Prisma.Sql, startDate?: string, endDate?: string): Prisma.Sql {
   const range = parseDateRange(startDate, endDate);
@@ -14,18 +21,22 @@ function buildSqlDateFilter(column: Prisma.Sql, startDate?: string, endDate?: st
 
 export class ReportsService {
   static async getGSTSummary(startDate?: string, endDate?: string) {
-    const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('gst-summary', startDate, endDate),
+      async () => {
+        const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
 
-    const rows = await prisma.$queryRaw<
-      Array<{
-        totalTaxable: Prisma.Decimal | null;
-        totalCGST: Prisma.Decimal | null;
-        totalSGST: Prisma.Decimal | null;
-        totalIGST: Prisma.Decimal | null;
-        b2bSales: Prisma.Decimal | null;
-        b2cSales: Prisma.Decimal | null;
-      }>
-    >`
+        const rows = await prisma.$queryRaw<
+          Array<{
+            totalTaxable: Prisma.Decimal | null;
+            totalCGST: Prisma.Decimal | null;
+            totalSGST: Prisma.Decimal | null;
+            totalIGST: Prisma.Decimal | null;
+            b2bSales: Prisma.Decimal | null;
+            b2cSales: Prisma.Decimal | null;
+          }>
+        >`
       SELECT
         COALESCE(SUM(s."taxableAmount"), 0) AS "totalTaxable",
         COALESCE(SUM(s."cgstAmount"), 0) AS "totalCGST",
@@ -38,97 +49,111 @@ export class ReportsService {
       WHERE s."deletedAt" IS NULL AND ${dateCond}
     `;
 
-    const r = rows[0] || {};
-    const totalTaxable = Number(r.totalTaxable || 0);
-    const totalCGST = Number(r.totalCGST || 0);
-    const totalSGST = Number(r.totalSGST || 0);
-    const totalIGST = Number(r.totalIGST || 0);
-    const b2bSales = Number(r.b2bSales || 0);
-    const b2cSales = Number(r.b2cSales || 0);
+        const r = rows[0] || {};
+        const totalTaxable = Number(r.totalTaxable || 0);
+        const totalCGST = Number(r.totalCGST || 0);
+        const totalSGST = Number(r.totalSGST || 0);
+        const totalIGST = Number(r.totalIGST || 0);
+        const b2bSales = Number(r.b2bSales || 0);
+        const b2cSales = Number(r.b2cSales || 0);
 
-    return {
-      totalTaxable,
-      totalCGST,
-      totalSGST,
-      totalIGST,
-      totalTax: Number((totalCGST + totalSGST + totalIGST).toFixed(2)),
-      b2bSales,
-      b2cSales,
-      totalSales: Number((b2bSales + b2cSales).toFixed(2)),
-    };
+        return {
+          totalTaxable,
+          totalCGST,
+          totalSGST,
+          totalIGST,
+          totalTax: Number((totalCGST + totalSGST + totalIGST).toFixed(2)),
+          b2bSales,
+          b2cSales,
+          totalSales: Number((b2bSales + b2cSales).toFixed(2)),
+        };
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getProfitAndLoss(startDate?: string, endDate?: string) {
-    const range = parseDateRange(startDate, endDate);
-    const saleWhere = range ? { createdAt: range, deletedAt: null } : { deletedAt: null };
-    const expWhere = range ? { date: range, deletedAt: null } : { deletedAt: null };
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('profit-loss', startDate, endDate),
+      async () => {
+        const range = parseDateRange(startDate, endDate);
+        const saleWhere = range ? { createdAt: range, deletedAt: null } : { deletedAt: null };
+        const expWhere = range ? { date: range, deletedAt: null } : { deletedAt: null };
 
-    const [sales, expenses] = await Promise.all([
-      prisma.sale.findMany({
-        where: saleWhere,
-        select: {
-          grandTotal: true,
-          productUnits: { select: { purchasePrice: true } },
-          saleItems: {
+        const [sales, expenses] = await Promise.all([
+          prisma.sale.findMany({
+            where: saleWhere,
             select: {
-              quantity: true,
-              product: { select: { trackSerials: true, purchasePrice: true } },
+              grandTotal: true,
+              productUnits: { select: { purchasePrice: true } },
+              saleItems: {
+                select: {
+                  quantity: true,
+                  product: { select: { trackSerials: true, purchasePrice: true } },
+                },
+              },
             },
-          },
-        },
-      }),
-      prisma.expense.findMany({
-        where: expWhere,
-        select: {
-          amount: true,
-          category: { select: { name: true } },
-        },
-      }),
-    ]);
+          }),
+          prisma.expense.findMany({
+            where: expWhere,
+            select: {
+              amount: true,
+              category: { select: { name: true } },
+            },
+          }),
+        ]);
 
-    let totalRevenue = 0;
-    let totalCOGS = 0;
-    let grossProfit = 0;
+        let totalRevenue = 0;
+        let totalCOGS = 0;
+        let grossProfit = 0;
 
-    for (const sale of sales) {
-      const grandTotal = Number(sale.grandTotal || 0);
-      totalRevenue += grandTotal;
-      const profit = calculateSaleProfit(sale);
-      grossProfit += profit;
-      totalCOGS += grandTotal - profit;
-    }
+        for (const sale of sales) {
+          const grandTotal = Number(sale.grandTotal || 0);
+          totalRevenue += grandTotal;
+          const profit = calculateSaleProfit(sale);
+          grossProfit += profit;
+          totalCOGS += grandTotal - profit;
+        }
 
-    let totalExpenses = 0;
-    const expenseBreakdown = new Map<string, number>();
+        let totalExpenses = 0;
+        const expenseBreakdown = new Map<string, number>();
 
-    for (const exp of expenses) {
-      const amt = Number(exp.amount || 0);
-      totalExpenses += amt;
-      const catName = exp.category?.name || 'Uncategorized';
-      expenseBreakdown.set(catName, (expenseBreakdown.get(catName) || 0) + amt);
-    }
+        for (const exp of expenses) {
+          const amt = Number(exp.amount || 0);
+          totalExpenses += amt;
+          const catName = exp.category?.name || 'Uncategorized';
+          expenseBreakdown.set(catName, (expenseBreakdown.get(catName) || 0) + amt);
+        }
 
-    const netProfit = grossProfit - totalExpenses;
+        const netProfit = grossProfit - totalExpenses;
 
-    return {
-      totalRevenue: Number(totalRevenue.toFixed(2)),
-      totalCOGS: Number(totalCOGS.toFixed(2)),
-      grossProfit: Number(grossProfit.toFixed(2)),
-      totalExpenses: Number(totalExpenses.toFixed(2)),
-      netProfit: Number(netProfit.toFixed(2)),
-      expenseBreakdown: Array.from(expenseBreakdown.entries()).map(([name, amount]) => ({
-        name,
-        amount: Number(amount.toFixed(2)),
-      })),
-    };
+        return {
+          totalRevenue: Number(totalRevenue.toFixed(2)),
+          totalCOGS: Number(totalCOGS.toFixed(2)),
+          grossProfit: Number(grossProfit.toFixed(2)),
+          totalExpenses: Number(totalExpenses.toFixed(2)),
+          netProfit: Number(netProfit.toFixed(2)),
+          expenseBreakdown: Array.from(expenseBreakdown.entries()).map(([name, amount]) => ({
+            name,
+            amount: Number(amount.toFixed(2)),
+          })),
+        };
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getSalesByCategory(startDate?: string, endDate?: string) {
-    const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('sales-by-category', startDate, endDate),
+      async () => {
+        const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
 
-    const rows = await prisma.$queryRaw<
-      Array<{ id: string; name: string; revenue: Prisma.Decimal; quantity: bigint }>
-    >`
+        const rows = await prisma.$queryRaw<
+          Array<{ id: string; name: string; revenue: Prisma.Decimal; quantity: bigint }>
+        >`
       SELECT
         COALESCE(c.id, 'unassigned') AS id,
         COALESCE(c.name, 'Unassigned') AS name,
@@ -143,20 +168,27 @@ export class ReportsService {
       ORDER BY revenue DESC
     `;
 
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      revenue: Number(r.revenue || 0),
-      quantity: Number(r.quantity || 0),
-    }));
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          revenue: Number(r.revenue || 0),
+          quantity: Number(r.quantity || 0),
+        }));
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getSalesByProduct(startDate?: string, endDate?: string) {
-    const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('sales-by-product', startDate, endDate),
+      async () => {
+        const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
 
-    const rows = await prisma.$queryRaw<
-      Array<{ id: string; name: string; sku: string; revenue: Prisma.Decimal; quantity: bigint }>
-    >`
+        const rows = await prisma.$queryRaw<
+          Array<{ id: string; name: string; sku: string; revenue: Prisma.Decimal; quantity: bigint }>
+        >`
       SELECT
         COALESCE(p.id, 'unknown') AS id,
         COALESCE(p.name, 'Unknown') AS name,
@@ -172,21 +204,28 @@ export class ReportsService {
       LIMIT 50
     `;
 
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      sku: r.sku,
-      revenue: Number(r.revenue || 0),
-      quantity: Number(r.quantity || 0),
-    }));
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          sku: r.sku,
+          revenue: Number(r.revenue || 0),
+          quantity: Number(r.quantity || 0),
+        }));
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getSalesByCustomer(startDate?: string, endDate?: string) {
-    const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('sales-by-customer', startDate, endDate),
+      async () => {
+        const dateCond = buildSqlDateFilter(Prisma.sql`s."createdAt"`, startDate, endDate);
 
-    const rows = await prisma.$queryRaw<
-      Array<{ id: string; name: string; revenue: Prisma.Decimal; orderCount: bigint }>
-    >`
+        const rows = await prisma.$queryRaw<
+          Array<{ id: string; name: string; revenue: Prisma.Decimal; orderCount: bigint }>
+        >`
       SELECT
         COALESCE(c.id, 'walk-in') AS id,
         COALESCE(c.name, 'Walk-in Customer') AS name,
@@ -200,20 +239,27 @@ export class ReportsService {
       LIMIT 200
     `;
 
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      revenue: Number(r.revenue || 0),
-      orderCount: Number(r.orderCount || 0),
-    }));
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          revenue: Number(r.revenue || 0),
+          orderCount: Number(r.orderCount || 0),
+        }));
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getPurchasesBySupplier(startDate?: string, endDate?: string) {
-    const dateCond = buildSqlDateFilter(Prisma.sql`p."createdAt"`, startDate, endDate);
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('purchases-by-supplier', startDate, endDate),
+      async () => {
+        const dateCond = buildSqlDateFilter(Prisma.sql`p."createdAt"`, startDate, endDate);
 
-    const rows = await prisma.$queryRaw<
-      Array<{ id: string; name: string; spend: Prisma.Decimal; orderCount: bigint }>
-    >`
+        const rows = await prisma.$queryRaw<
+          Array<{ id: string; name: string; spend: Prisma.Decimal; orderCount: bigint }>
+        >`
       SELECT
         COALESCE(sup.id, 'unknown') AS id,
         COALESCE(sup.name, 'Unknown Supplier') AS name,
@@ -227,12 +273,15 @@ export class ReportsService {
       LIMIT 200
     `;
 
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      spend: Number(r.spend || 0),
-      orderCount: Number(r.orderCount || 0),
-    }));
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          spend: Number(r.spend || 0),
+          orderCount: Number(r.orderCount || 0),
+        }));
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getSalesRegister(startDate?: string, endDate?: string) {
@@ -275,9 +324,13 @@ export class ReportsService {
   }
 
   static async getInventoryValuation() {
-    const rows = await prisma.$queryRaw<
-      Array<{ productId: string; productName: string; sku: string; quantity: bigint; totalValue: Prisma.Decimal }>
-    >`
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('inventory-valuation'),
+      async () => {
+        const rows = await prisma.$queryRaw<
+          Array<{ productId: string; productName: string; sku: string; quantity: bigint; totalValue: Prisma.Decimal }>
+        >`
       SELECT
         p.id AS "productId",
         p.name AS "productName",
@@ -309,26 +362,33 @@ export class ReportsService {
       ORDER BY "totalValue" DESC
     `;
 
-    const valuationBreakdown = rows.map((r) => ({
-      productId: r.productId,
-      productName: r.productName,
-      sku: r.sku,
-      quantity: Number(r.quantity || 0),
-      totalValue: Number(r.totalValue || 0),
-    }));
+        const valuationBreakdown = rows.map((r) => ({
+          productId: r.productId,
+          productName: r.productName,
+          sku: r.sku,
+          quantity: Number(r.quantity || 0),
+          totalValue: Number(r.totalValue || 0),
+        }));
 
-    const totalValuation = valuationBreakdown.reduce((sum, item) => sum + item.totalValue, 0);
+        const totalValuation = valuationBreakdown.reduce((sum, item) => sum + item.totalValue, 0);
 
-    return {
-      totalValuation: Number(totalValuation.toFixed(2)),
-      valuationBreakdown,
-    };
+        return {
+          totalValuation: Number(totalValuation.toFixed(2)),
+          valuationBreakdown,
+        };
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getStockAging(isStaff: boolean) {
-    const rows = await prisma.$queryRaw<
-      Array<{ bucket: string; count: bigint; value: Prisma.Decimal }>
-    >`
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('stock-aging', undefined, undefined, isStaff ? 'staff' : 'admin'),
+      async () => {
+        const rows = await prisma.$queryRaw<
+          Array<{ bucket: string; count: bigint; value: Prisma.Decimal }>
+        >`
       SELECT
         CASE
           WHEN EXTRACT(EPOCH FROM (NOW() - pu."createdAt")) / 86400 > 90 THEN '90_plus'
@@ -344,73 +404,83 @@ export class ReportsService {
       GROUP BY bucket
     `;
 
-    const agingBins: Record<string, { label: string; count: number; value: number; items: any[] }> = {
-      '0_30': { label: '0 - 30 days', count: 0, value: 0, items: [] },
-      '31_60': { label: '31 - 60 days', count: 0, value: 0, items: [] },
-      '61_90': { label: '61 - 90 days', count: 0, value: 0, items: [] },
-      '90_plus': { label: '90+ days', count: 0, value: 0, items: [] },
-    };
+        const agingBins: Record<string, { label: string; count: number; value: number; items: any[] }> = {
+          '0_30': { label: '0 - 30 days', count: 0, value: 0, items: [] },
+          '31_60': { label: '31 - 60 days', count: 0, value: 0, items: [] },
+          '61_90': { label: '61 - 90 days', count: 0, value: 0, items: [] },
+          '90_plus': { label: '90+ days', count: 0, value: 0, items: [] },
+        };
 
-    for (const r of rows) {
-      if (agingBins[r.bucket]) {
-        agingBins[r.bucket].count = Number(r.count || 0);
-        // Zero-Leak Staff Shielding: never return cost valuation numbers to staff
-        agingBins[r.bucket].value = isStaff ? 0 : Number(r.value || 0);
-      }
-    }
+        for (const r of rows) {
+          if (agingBins[r.bucket]) {
+            agingBins[r.bucket].count = Number(r.count || 0);
+            // Zero-Leak Staff Shielding: never return cost valuation numbers to staff
+            agingBins[r.bucket].value = isStaff ? 0 : Number(r.value || 0);
+          }
+        }
 
-    return agingBins;
+        return agingBins;
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 
   static async getPartyProfitability(startDate?: string, endDate?: string) {
-    const range = parseDateRange(startDate, endDate);
-    const where = range ? { createdAt: range, deletedAt: null } : { deletedAt: null };
+    return cacheService.getOrSet(
+      'default-tenant',
+      reportCacheKey('party-profitability', startDate, endDate),
+      async () => {
+        const range = parseDateRange(startDate, endDate);
+        const where = range ? { createdAt: range, deletedAt: null } : { deletedAt: null };
 
-    const sales = await prisma.sale.findMany({
-      where,
-      select: {
-        grandTotal: true,
-        customer: { select: { id: true, name: true, phone: true, group: true } },
-        productUnits: { select: { purchasePrice: true } },
-        saleItems: {
+        const sales = await prisma.sale.findMany({
+          where,
           select: {
-            quantity: true,
-            product: { select: { trackSerials: true, purchasePrice: true } },
+            grandTotal: true,
+            customer: { select: { id: true, name: true, phone: true, group: true } },
+            productUnits: { select: { purchasePrice: true } },
+            saleItems: {
+              select: {
+                quantity: true,
+                product: { select: { trackSerials: true, purchasePrice: true } },
+              },
+            },
           },
-        },
-      },
-    });
-
-    const partyStats = new Map<
-      string,
-      { id: string; name: string; phone: string; group: string; revenue: number; profit: number; orderCount: number }
-    >();
-
-    for (const sale of sales) {
-      const customerId = sale.customer?.id || 'walk-in';
-      if (!partyStats.has(customerId)) {
-        partyStats.set(customerId, {
-          id: customerId,
-          name: sale.customer?.name || 'Walk-in Customer',
-          phone: sale.customer?.phone || 'N/A',
-          group: sale.customer?.group || 'N/A',
-          revenue: 0,
-          profit: 0,
-          orderCount: 0,
         });
-      }
-      const stat = partyStats.get(customerId)!;
-      stat.revenue += Number(sale.grandTotal || 0);
-      stat.profit += calculateSaleProfit(sale);
-      stat.orderCount += 1;
-    }
 
-    return Array.from(partyStats.values())
-      .map((s) => ({
-        ...s,
-        revenue: Number(s.revenue.toFixed(2)),
-        profit: Number(s.profit.toFixed(2)),
-      }))
-      .sort((a, b) => b.profit - a.profit);
+        const partyStats = new Map<
+          string,
+          { id: string; name: string; phone: string; group: string; revenue: number; profit: number; orderCount: number }
+        >();
+
+        for (const sale of sales) {
+          const customerId = sale.customer?.id || 'walk-in';
+          if (!partyStats.has(customerId)) {
+            partyStats.set(customerId, {
+              id: customerId,
+              name: sale.customer?.name || 'Walk-in Customer',
+              phone: sale.customer?.phone || 'N/A',
+              group: sale.customer?.group || 'N/A',
+              revenue: 0,
+              profit: 0,
+              orderCount: 0,
+            });
+          }
+          const stat = partyStats.get(customerId)!;
+          stat.revenue += Number(sale.grandTotal || 0);
+          stat.profit += calculateSaleProfit(sale);
+          stat.orderCount += 1;
+        }
+
+        return Array.from(partyStats.values())
+          .map((s) => ({
+            ...s,
+            revenue: Number(s.revenue.toFixed(2)),
+            profit: Number(s.profit.toFixed(2)),
+          }))
+          .sort((a, b) => b.profit - a.profit);
+      },
+      { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }
+    );
   }
 }

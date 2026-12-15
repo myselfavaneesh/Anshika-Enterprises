@@ -1,10 +1,14 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { logger } from '../logger/logger';
 import { isRetryableDbError } from './errors';
+import { invalidateCacheForModel, invalidateCacheForModels } from '../cache/cacheInvalidation';
 
 // Note: dbSyncService uses notifyDbMutation
 import { notifyDbMutation } from '../sync/dbSyncService';
+
+const txDirtyModelsStorage = new AsyncLocalStorage<Set<string>>();
 
 const basePrisma = new PrismaClient({
   log: env.IS_PRODUCTION
@@ -58,6 +62,12 @@ export const prisma = basePrisma.$extends({
         const result = await query(args);
         if (MUTATION_OPERATIONS.has(operation)) {
           notifyDbMutation(model, operation);
+          const txDirtyModels = txDirtyModelsStorage.getStore();
+          if (txDirtyModels) {
+            if (model) txDirtyModels.add(model);
+          } else {
+            await invalidateCacheForModel(model);
+          }
         }
         return result;
       },
@@ -90,11 +100,18 @@ export async function withTransaction<T>(
   let attempt = 0;
   while (true) {
     attempt++;
+    const txDirtyModels = new Set<string>();
     try {
-      return await prisma.$transaction(async (tx) => fn(tx), {
-        maxWait,
-        timeout,
+      const txResult = await txDirtyModelsStorage.run(txDirtyModels, async () => {
+        return prisma.$transaction(async (tx) => fn(tx), {
+          maxWait,
+          timeout,
+        });
       });
+      if (txDirtyModels.size > 0) {
+        await invalidateCacheForModels(txDirtyModels);
+      }
+      return txResult;
     } catch (error: any) {
       const canRetry =
         attempt < maxRetries &&

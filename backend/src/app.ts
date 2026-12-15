@@ -8,6 +8,7 @@ import { env } from './core/config/env';
 import { logger } from './core/logger/logger';
 import { globalErrorHandler } from './core/http/errorHandler';
 import { getDbSyncStatus } from './core/sync/dbSyncService';
+import cacheService from './core/cache/cacheService';
 import { registerModules } from './modules';
 
 const DEFAULT_ORIGINS = [
@@ -70,6 +71,7 @@ export function createApp(): Express {
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
       dbSync: getDbSyncStatus(),
+      cache: cacheService.getStatus(),
     });
   });
 

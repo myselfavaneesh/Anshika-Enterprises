@@ -14,12 +14,3 @@ CREATE INDEX IF NOT EXISTS "LoginHistory_userId_createdAt_idx" ON "LoginHistory"
 CREATE INDEX IF NOT EXISTS "PurchaseOrder_supplierId_idx" ON "PurchaseOrder" ("supplierId");
 CREATE INDEX IF NOT EXISTS "PurchaseOrderItem_poId_idx" ON "PurchaseOrderItem" ("poId");
 CREATE INDEX IF NOT EXISTS "PurchaseOrderItem_productId_idx" ON "PurchaseOrderItem" ("productId");
-
-CREATE INDEX IF NOT EXISTS "StockTransfer_fromWarehouseId_idx" ON "StockTransfer" ("fromWarehouseId");
-CREATE INDEX IF NOT EXISTS "StockTransfer_toWarehouseId_idx" ON "StockTransfer" ("toWarehouseId");
-CREATE INDEX IF NOT EXISTS "StockTransferItem_transferId_idx" ON "StockTransferItem" ("transferId");
-CREATE INDEX IF NOT EXISTS "StockTransferItem_productUnitId_idx" ON "StockTransferItem" ("productUnitId");
-
-CREATE INDEX IF NOT EXISTS "InventoryAudit_warehouseId_idx" ON "InventoryAudit" ("warehouseId");
-CREATE INDEX IF NOT EXISTS "InventoryAuditItem_auditId_idx" ON "InventoryAuditItem" ("auditId");
-CREATE INDEX IF NOT EXISTS "InventoryAuditItem_productId_idx" ON "InventoryAuditItem" ("productId");

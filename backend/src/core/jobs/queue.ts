@@ -2,7 +2,7 @@ import { Queue, Worker, Job } from 'bullmq';
 import IORedis from 'ioredis';
 import { logger } from '../logger/logger';
 
-const redisUrl = process.env.REDIS_URL;
+const redisUrl = process.env.ENABLE_BULLMQ_REDIS === 'true' ? process.env.REDIS_URL : undefined;
 let redisClient: IORedis | null = null;
 let isRedisAvailable = false;
 

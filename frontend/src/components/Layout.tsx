@@ -28,9 +28,7 @@ import {
   ScanBarcode,
   BarChart3,
   Settings,
-  Building2,
   ClipboardList,
-  ClipboardCheck,
 } from 'lucide-react';
 
 const Layout = () => {
@@ -70,8 +68,6 @@ const Layout = () => {
     { name: 'Categories', href: '/categories', icon: ListTree, permission: 'categories:view' },
     { name: 'Inventory', href: '/inventory', icon: Warehouse, permission: 'inventory:view' },
     { name: 'Serial Lookup', href: '/serial-lookup', icon: ScanBarcode, permission: 'inventory:view' },
-    { name: 'Warehouses', href: '/warehouses', icon: Building2, permission: 'inventory:view' },
-    { name: 'Stock Audits', href: '/inventory-audits', icon: ClipboardCheck, permission: 'inventory:view' },
     { name: 'Khata Book', href: '/parties', icon: Users, permission: 'parties:view' },
     { name: 'Purchases', href: '/purchases', icon: ShoppingBag, permission: 'purchases:view' },
     { name: 'Purchase Orders', href: '/purchase-orders', icon: ClipboardList, permission: 'purchases:view' },

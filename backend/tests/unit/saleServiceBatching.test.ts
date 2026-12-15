@@ -8,6 +8,8 @@ jest.mock('../../src/core/cache/cacheService', () => ({
   default: {
     get: jest.fn().mockResolvedValue(null),
     set: jest.fn().mockResolvedValue(undefined),
+    getOrSet: jest.fn((_t: string, _k: string, loader: () => Promise<any>) => loader()),
+    invalidateTags: jest.fn().mockResolvedValue(undefined),
     del: jest.fn().mockResolvedValue(undefined),
     delPattern: jest.fn().mockResolvedValue(undefined),
   },

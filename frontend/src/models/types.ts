@@ -79,7 +79,6 @@ export interface ProductUnit {
   purchasePrice?: number | null;
   purchaseInvoiceNumber?: string | null;
   supplierName?: string | null;
-  warehouseId?: string | null;
   batchNumber?: string | null;
   createdAt?: string;
 }

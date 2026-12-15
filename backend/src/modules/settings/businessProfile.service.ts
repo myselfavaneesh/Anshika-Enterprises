@@ -42,81 +42,80 @@ export class BusinessProfileService {
       ? 'profile:compact'
       : `profile:${canDecrypt && wantDecrypt ? 'full' : 'masked'}`;
 
-    const cached = await cacheService.get(scopedTenant, cacheKey);
-    if (cached) return cached;
+    return cacheService.getOrSet(
+      scopedTenant,
+      cacheKey,
+      async () => {
+        if (compact) {
+          const compactProfile = await prisma.businessProfile.findUnique({
+            where: { tenantId: scopedTenant },
+            select: {
+              id: true,
+              tenantId: true,
+              businessName: true,
+              state: true,
+              stateCode: true,
+              gstin: true,
+              gstType: true,
+              defaultGstRate: true,
+              defaultHsn: true,
+              invoicePrefix: true,
+              defaultPrintSize: true,
+            },
+          });
+          if (compactProfile) {
+            return {
+              ...compactProfile,
+              defaultGstRate: Number(compactProfile.defaultGstRate),
+            };
+          }
+        }
 
-    if (compact) {
-      const compactProfile = await prisma.businessProfile.findUnique({
-        where: { tenantId: scopedTenant },
-        select: {
-          id: true,
-          tenantId: true,
-          businessName: true,
-          state: true,
-          stateCode: true,
-          gstin: true,
-          gstType: true,
-          defaultGstRate: true,
-          defaultHsn: true,
-          invoicePrefix: true,
-          defaultPrintSize: true,
-        },
-      });
-      if (compactProfile) {
-        const compactPayload = {
-          ...compactProfile,
-          defaultGstRate: Number(compactProfile.defaultGstRate),
+        let profile = await prisma.businessProfile.findUnique({
+          where: { tenantId: scopedTenant },
+        });
+
+        if (!profile) {
+          profile = await prisma.businessProfile.create({
+            data: {
+              tenantId: scopedTenant,
+              businessName: 'Anshika Enterprises',
+              legalName: 'Anshika Enterprises Private Limited',
+              businessType: 'BOTH',
+              businessCategory: 'Power & Solar Appliances',
+              state: 'Uttar Pradesh',
+              stateCode: '09',
+              defaultGstRate: 18,
+              invoicePrefix: 'INV',
+              startingNumber: 1,
+              defaultPrintSize: 'A4',
+              showBankDetails: true,
+              termsAndConditions:
+                '1. Goods once sold will not be taken back without original invoice.\n2. Warranty as per manufacturer terms.\n3. Subject to local jurisdiction.',
+            },
+          });
+        }
+
+        let resolvedAccountNumber = '';
+        if (profile.encryptedAccountNumber) {
+          if (canDecrypt && wantDecrypt) {
+            resolvedAccountNumber = decryptData(profile.encryptedAccountNumber);
+          } else {
+            resolvedAccountNumber = profile.accountNumberLast4 ? `••••••••${profile.accountNumberLast4}` : '';
+          }
+        }
+
+        return {
+          ...profile,
+          defaultGstRate: Number(profile.defaultGstRate),
+          accountNumber: resolvedAccountNumber,
+          maskedAccountNumber: profile.accountNumberLast4 ? `••••••••${profile.accountNumberLast4}` : '',
+          encryptedAccountNumber: undefined,
+          completionPercentage: calculateProfileCompletion(profile),
         };
-        await cacheService.set(scopedTenant, cacheKey, compactPayload, 600);
-        return compactPayload;
-      }
-    }
-
-    let profile = await prisma.businessProfile.findUnique({
-      where: { tenantId: scopedTenant },
-    });
-
-    if (!profile) {
-      profile = await prisma.businessProfile.create({
-        data: {
-          tenantId: scopedTenant,
-          businessName: 'Anshika Enterprises',
-          legalName: 'Anshika Enterprises Private Limited',
-          businessType: 'BOTH',
-          businessCategory: 'Power & Solar Appliances',
-          state: 'Uttar Pradesh',
-          stateCode: '09',
-          defaultGstRate: 18,
-          invoicePrefix: 'INV',
-          startingNumber: 1,
-          defaultPrintSize: 'A4',
-          showBankDetails: true,
-          termsAndConditions:
-            '1. Goods once sold will not be taken back without original invoice.\n2. Warranty as per manufacturer terms.\n3. Subject to local jurisdiction.',
-        },
-      });
-    }
-
-    let resolvedAccountNumber = '';
-    if (profile.encryptedAccountNumber) {
-      if (canDecrypt && wantDecrypt) {
-        resolvedAccountNumber = decryptData(profile.encryptedAccountNumber);
-      } else {
-        resolvedAccountNumber = profile.accountNumberLast4 ? `••••••••${profile.accountNumberLast4}` : '';
-      }
-    }
-
-    const responsePayload = {
-      ...profile,
-      defaultGstRate: Number(profile.defaultGstRate),
-      accountNumber: resolvedAccountNumber,
-      maskedAccountNumber: profile.accountNumberLast4 ? `••••••••${profile.accountNumberLast4}` : '',
-      encryptedAccountNumber: undefined,
-      completionPercentage: calculateProfileCompletion(profile),
-    };
-
-    await cacheService.set(scopedTenant, cacheKey, responsePayload, 600);
-    return responsePayload;
+      },
+      { ttlSeconds: 600, tags: ['profile'] }
+    );
   }
 
   static async updateProfile(tenantId: string, user: { _id?: string; role?: string } | undefined, payload: unknown) {

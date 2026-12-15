@@ -14,7 +14,6 @@ import {
   ShoppingCart,
   Truck,
   User,
-  Warehouse,
   XCircle,
 } from 'lucide-react';
 import { BarcodeScanner } from '../../components/BarcodeScanner';
@@ -225,9 +224,6 @@ export function SerialLookupView({ ctrl }: { ctrl: SerialLookupController }) {
                 <InfoRow icon={Hash} label="SKU" value={result.product?.sku || '—'} mono />
                 <InfoRow icon={FileText} label="HSN Code" value={result.product?.hsnCode || '—'} mono />
                 <InfoRow icon={CircleDot} label="Category" value={result.product?.category?.name || '—'} />
-                {result.warehouse && (
-                  <InfoRow icon={Warehouse} label="Warehouse" value={result.warehouse.name} />
-                )}
                 {canViewProfit && result.purchasePrice !== null && result.purchasePrice !== undefined && (
                   <InfoRow icon={FileText} label="Purchase Price" value={formatMoney(result.purchasePrice)} highlight />
                 )}

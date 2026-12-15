@@ -31,9 +31,7 @@ const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const BusinessProfileSettings = lazy(() => import('./pages/BusinessProfileSettings'));
 const Expenses = lazy(() => import('./pages/Expenses'));
 const Reports = lazy(() => import('./pages/Reports'));
-const Warehouses = lazy(() => import('./pages/Warehouses'));
 const PurchaseOrders = lazy(() => import('./pages/PurchaseOrders'));
-const InventoryAudits = lazy(() => import('./pages/InventoryAudits'));
 const SerialLookup = lazy(() => import('./pages/SerialLookup'));
 
 function PageLoader() {
@@ -87,9 +85,7 @@ function App() {
               <Route path="settings/business-profile" element={<BusinessProfileSettings />} />
               <Route path="expenses" element={<ProtectedRoute permission="expenses:view"><Expenses /></ProtectedRoute>} />
               <Route path="reports" element={<ProtectedRoute permission="reports:view"><Reports /></ProtectedRoute>} />
-              <Route path="warehouses" element={<ProtectedRoute permission="inventory:view"><Warehouses /></ProtectedRoute>} />
               <Route path="purchase-orders" element={<ProtectedRoute permission="purchases:view"><PurchaseOrders /></ProtectedRoute>} />
-              <Route path="inventory-audits" element={<ProtectedRoute permission="inventory:view"><InventoryAudits /></ProtectedRoute>} />
               <Route path="serial-lookup" element={<ProtectedRoute permission="inventory:view"><SerialLookup /></ProtectedRoute>} />
             </Route>
             

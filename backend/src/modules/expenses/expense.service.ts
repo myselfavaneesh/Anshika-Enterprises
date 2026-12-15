@@ -1,4 +1,5 @@
 import prisma from '../../core/database/prisma';
+import cacheService from '../../core/cache/cacheService';
 import { BadRequestError, NotFoundError } from '../../core/database/errors';
 import { parseDateRange } from '../../core/database/pagination';
 import { mapEntityId } from '../../shared/utils/mapper';
@@ -6,7 +7,12 @@ import { ExpenseCategoryInput, ExpenseInput } from './expense.validator';
 
 export class ExpenseService {
   static async listCategories() {
-    return prisma.expenseCategory.findMany({ orderBy: { name: 'asc' } });
+    return cacheService.getOrSet(
+      'default-tenant',
+      'expense-categories:list',
+      async () => prisma.expenseCategory.findMany({ orderBy: { name: 'asc' } }),
+      { ttlSeconds: 300, tags: ['expense-categories'] }
+    );
   }
 
   static async createCategory(data: ExpenseCategoryInput) {
