@@ -60,10 +60,9 @@ describe('Staff Role & Profit Restriction Unit Tests', () => {
     it('ensures staff preset never contains financial or sensitive permissions', () => {
       const staffPerms = ROLE_PRESETS.staff;
 
-      // Staff must NOT have reports, purchases, or expenses visibility by default
+      // Staff must NOT have reports, purchases, or staff visibility by default
       expect(staffPerms).not.toContain('reports:view');
       expect(staffPerms).not.toContain('purchases:view');
-      expect(staffPerms).not.toContain('expenses:view');
       expect(staffPerms).not.toContain('staff:view');
       expect(staffPerms).not.toContain('products:create');
       expect(staffPerms).not.toContain('products:edit');

@@ -1,11 +1,13 @@
 /// <reference types="jest" />
 
 import {
+  computeBaseOpeningBalance,
   computeCustomerRunningBalances,
   computeSupplierRunningBalances,
   CustomerLedgerEntry,
   SupplierLedgerEntry,
 } from '../../src/modules/parties/ledger.service';
+import { getStatementTemplateHTML } from '../../src/modules/documents/pdf/statementTemplate';
 
 describe('Khata Ledger Service (Unit Tests)', () => {
   describe('Customer Running Balance Calculation', () => {
@@ -161,6 +163,61 @@ describe('Khata Ledger Service (Unit Tests)', () => {
       const result = computeCustomerRunningBalances(entries, 5000);
       expect(result[0].runningBalance).toBe(8000);
       expect(result[1].runningBalance).toBe(6000);
+    });
+
+    it('reconciles manual/unbilled opening balance from party outstandingBalance', () => {
+      // Party had ₹52,780 initial opening balance entered at creation, 0 sales, and ₹20,000 paid -> ₹32,780 due
+      const baseOpening = computeBaseOpeningBalance(32780, 0, 20000, 0);
+      expect(baseOpening).toBe(52780);
+
+      const entries: CustomerLedgerEntry[] = [
+        {
+          _id: 'pay-1',
+          date: new Date('2026-10-01T10:00:00Z'),
+          type: 'PAYMENT',
+          paymentType: 'MONEY_IN',
+          amount: 20000,
+        },
+      ];
+      const ledger = computeCustomerRunningBalances(entries, baseOpening);
+      expect(ledger[0].runningBalance).toBe(32780);
+    });
+
+    it('returns 0 base opening balance when outstandingBalance matches tracked bills and payments', () => {
+      // 15,000 sales - 5,000 paid + 1,000 refund = 11,000
+      const baseOpening = computeBaseOpeningBalance(11000, 15000, 5000, 1000);
+      expect(baseOpening).toBe(0);
+    });
+  });
+
+  describe('Statement PDF HTML Template', () => {
+    it('renders A4 statement HTML with OP-BAL, escaped party fields, and pagination CSS', () => {
+      const html = getStatementTemplateHTML({
+        kind: 'customer',
+        party: { name: 'Subhash <Gupta>', phone: '6392541905' },
+        openingBalance: 52780,
+        closingBalance: 32780,
+        totalDebit: 0,
+        totalCredit: 20000,
+        ledger: [
+          {
+            _id: 'p1',
+            date: new Date('2026-08-04T10:00:00Z'),
+            type: 'PAYMENT',
+            paymentType: 'MONEY_IN',
+            amount: 20000,
+            paymentMode: 'UPI',
+            runningBalance: 32780,
+          },
+        ],
+      });
+
+      expect(html).toContain('@page { size: A4 portrait; margin: 10mm; }');
+      expect(html).toContain('thead { display: table-header-group; }');
+      expect(html).toContain('Subhash &lt;Gupta&gt;');
+      expect(html).toContain('OP-BAL');
+      expect(html).toContain('52,780.00');
+      expect(html).toContain('32,780.00');
     });
   });
 });

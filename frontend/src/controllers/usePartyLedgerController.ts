@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { endOfMonth, format, startOfMonth, subMonths } from 'date-fns';
-import html2pdf from 'html2pdf.js';
 import toast from 'react-hot-toast';
 import { extractApiError } from '../core/api/client';
+import { downloadBlobAsFile } from '../utils/whatsapp';
 import { formatCurrency, getEntityId } from '../core/utils/formatters';
 import {
   BusinessProfileModel,
@@ -16,6 +16,18 @@ import type { BusinessProfile } from '../models/types';
 
 export type LedgerPresetType = 'ALL' | 'TODAY' | 'THIS_MONTH' | 'LAST_MONTH' | 'FY' | 'CUSTOM';
 export type LedgerFilterType = 'ALL' | 'INVOICE' | 'PAYMENT';
+
+export function getLedgerEntryAmounts(entry: any, isCustomer: boolean): { dr: number; cr: number } {
+  const isPayment = entry.type === 'PAYMENT';
+  if (!isPayment) {
+    return { dr: Number(entry.grandTotal || 0), cr: 0 };
+  }
+  const amt = Number(entry.amount || 0);
+  const isDebitPayment = isCustomer
+    ? entry.paymentType === 'MONEY_OUT'
+    : entry.paymentType === 'MONEY_IN';
+  return isDebitPayment ? { dr: amt, cr: 0 } : { dr: 0, cr: amt };
+}
 
 export function usePartyLedgerController() {
   const { type, id } = useParams<{ type: string; id: string }>();
@@ -328,8 +340,9 @@ export function usePartyLedgerController() {
 
     filteredLedger.forEach((entry: any) => {
       const isPayment = entry.type === 'PAYMENT';
-      const dr = !isPayment ? Number(entry.grandTotal || 0).toFixed(2) : '0.00';
-      const cr = isPayment ? Number(entry.amount || 0).toFixed(2) : '0.00';
+      const { dr: drNum, cr: crNum } = getLedgerEntryAmounts(entry, isCustomer);
+      const dr = drNum.toFixed(2);
+      const cr = crNum.toFixed(2);
       const dateFormatted = format(new Date(entry.date), 'dd/MM/yyyy');
       const timeFormatted = format(new Date(entry.date), 'hh:mm a');
       const typeLabel = isPayment
@@ -378,26 +391,24 @@ export function usePartyLedgerController() {
   };
 
   const handleDownloadPDF = async () => {
-    const element = document.getElementById('printable-account-statement');
-    if (!element) {
-      toast.error('Statement element not found');
+    if (!party) {
+      toast.error('Party details not loaded');
       return;
     }
     setIsDownloadingPdf(true);
     try {
-      await html2pdf()
-        .set({
-          margin: [0.3, 0.3, 0.3, 0.3],
-          filename: `${party?.name || 'Party'}_Account_Statement.pdf`,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true },
-          jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' },
-        } as any)
-        .from(element)
-        .save();
+      const model = isCustomer ? CustomerModel : SupplierModel;
+      const pdfBlob = await model.downloadLedgerPdf(getEntityId(party), {
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+        ...(typeFilter !== 'ALL' ? { typeFilter } : {}),
+        ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
+      });
+      const safeName = (party.name || 'Party').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      downloadBlobAsFile(pdfBlob, `${safeName}_Account_Statement.pdf`);
       toast.success('PDF statement downloaded successfully');
-    } catch {
-      toast.error('Failed to generate PDF statement');
+    } catch (error) {
+      toast.error(extractApiError(error, 'Failed to generate PDF statement'));
     } finally {
       setIsDownloadingPdf(false);
     }

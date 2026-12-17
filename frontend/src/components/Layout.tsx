@@ -22,7 +22,6 @@ import {
   Smartphone,
   Download,
   Shield,
-  Receipt,
   Sun,
   Moon,
   ScanBarcode,
@@ -73,7 +72,6 @@ const Layout = () => {
     { name: 'Purchase Orders', href: '/purchase-orders', icon: ClipboardList, permission: 'purchases:view' },
     { name: 'Sales', href: '/sales', icon: ShoppingCart, permission: 'sales:view' },
     { name: 'Quotations', href: '/quotations', icon: FileText, permission: 'quotations:view' },
-    { name: 'Expenses', href: '/expenses', icon: Receipt, permission: 'expenses:view' },
     { name: 'Reports', href: '/reports', icon: BarChart3, permission: 'reports:view' },
     // Business Settings — accessible to admin & manager
     ...(isAdmin || user?.role === 'manager' ? [{ name: 'Business Settings', href: '/settings/business-profile', icon: Settings, permission: '' }] : []),

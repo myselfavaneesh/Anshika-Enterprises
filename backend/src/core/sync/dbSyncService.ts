@@ -14,7 +14,7 @@ interface ModelSyncConfig {
 }
 
 /**
- * Strict topological order (parents before children) for all 28 Prisma models.
+ * Strict topological order (parents before children) for all 26 Prisma models.
  * Inserts/updates run forward (0..N-1); deletes run in reverse (N-1..0).
  */
 const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
@@ -22,7 +22,6 @@ const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
   { delegate: 'category', strategy: 'timestamp' },
   { delegate: 'customer', strategy: 'timestamp' },
   { delegate: 'supplier', strategy: 'timestamp' },
-  { delegate: 'expenseCategory', strategy: 'timestamp' },
   { delegate: 'invoiceSequence', strategy: 'sequence' },
   { delegate: 'businessProfile', strategy: 'timestamp' },
   { delegate: 'payment', strategy: 'timestamp' },
@@ -30,7 +29,6 @@ const MODEL_SYNC_ORDER: ModelSyncConfig[] = [
   { delegate: 'session', strategy: 'session' },
   { delegate: 'loginHistory', strategy: 'append_only' },
   { delegate: 'product', strategy: 'timestamp' },
-  { delegate: 'expense', strategy: 'timestamp' },
   { delegate: 'purchase', strategy: 'timestamp' },
   { delegate: 'purchaseOrder', strategy: 'timestamp' },
   { delegate: 'quotation', strategy: 'timestamp' },

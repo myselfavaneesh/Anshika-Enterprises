@@ -38,6 +38,27 @@ export const getCustomerLedger = asyncHandler(async (req: AuthRequest, res: Resp
   res.json(result);
 });
 
+export const downloadCustomerLedgerPdf = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
+  const { startDate, endDate, typeFilter, search } = req.query as Record<string, string | undefined>;
+  const result = await LedgerService.generatePartyStatementPdf({
+    kind: 'customer',
+    partyId: req.params.id as string,
+    startDate,
+    endDate,
+    typeFilter,
+    search,
+    tenantId: req.user?.tenantId,
+    role: req.user?.role,
+  });
+  if (!result) {
+    throw new NotFoundError('Customer not found');
+  }
+  const safeName = result.partyName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeName}_Account_Statement.pdf"`);
+  res.send(result.buffer);
+});
+
 export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
   await PartyService.softDelete('customer', req.params.id as string);
   res.json({ message: 'Customer deleted' });

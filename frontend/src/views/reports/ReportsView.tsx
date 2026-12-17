@@ -114,10 +114,6 @@ export function ReportsView({
                         <span>Gross Profit</span>
                         <span className="text-emerald-600">₹{Number(pnl.grossProfit || 0).toFixed(2)}</span>
                       </div>
-                      <div className="flex justify-between border-b pb-2 text-red-600">
-                        <span>Less: Operational Expenses</span>
-                        <span>- ₹{Number(pnl.totalExpenses || 0).toFixed(2)}</span>
-                      </div>
                       <div className="flex justify-between pt-2 font-bold text-xl">
                         <span>NET PROFIT</span>
                         <span className={Number(pnl.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-red-600'}>

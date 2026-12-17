@@ -29,8 +29,6 @@ const MODEL_CACHE_TAGS: Record<string, string[]> = {
   QuotationItem: ['dashboard', 'reports'],
   QuotationService: ['dashboard', 'reports'],
   QuotationComboGroup: ['dashboard', 'reports'],
-  ExpenseCategory: ['expense-categories', 'reports', 'dashboard'],
-  Expense: ['reports', 'dashboard'],
   BusinessProfile: ['profile'],
 };
 

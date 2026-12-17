@@ -13,7 +13,6 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Products = lazy(() => import('./pages/Products'));
 const Categories = lazy(() => import('./pages/Categories'));
 const Inventory = lazy(() => import('./pages/Inventory'));
-const Customers = lazy(() => import('./pages/Customers'));
 const Sales = lazy(() => import('./pages/Sales'));
 const NewSale = lazy(() => import('./pages/NewSale'));
 const EditSale = lazy(() => import('./pages/EditSale'));
@@ -29,7 +28,6 @@ const EditPurchase = lazy(() => import('./pages/EditPurchase'));
 const StaffManagement = lazy(() => import('./pages/StaffManagement'));
 const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const BusinessProfileSettings = lazy(() => import('./pages/BusinessProfileSettings'));
-const Expenses = lazy(() => import('./pages/Expenses'));
 const Reports = lazy(() => import('./pages/Reports'));
 const PurchaseOrders = lazy(() => import('./pages/PurchaseOrders'));
 const SerialLookup = lazy(() => import('./pages/SerialLookup'));
@@ -63,7 +61,7 @@ function App() {
               <Route path="products" element={<ProtectedRoute permission="products:view"><Products /></ProtectedRoute>} />
               <Route path="categories" element={<ProtectedRoute permission="categories:view"><Categories /></ProtectedRoute>} />
               <Route path="inventory" element={<ProtectedRoute permission="inventory:view"><Inventory /></ProtectedRoute>} />
-              <Route path="customers" element={<ProtectedRoute permission="parties:view"><Customers /></ProtectedRoute>} />
+              <Route path="customers" element={<Navigate to="/parties" replace />} />
               <Route path="parties" element={<ProtectedRoute permission="parties:view"><Parties /></ProtectedRoute>} />
               <Route path="parties/:type/:id/ledger" element={<ProtectedRoute permission="parties:view"><PartyLedger /></ProtectedRoute>} />
               <Route path="sales" element={<ProtectedRoute permission="sales:view"><Sales /></ProtectedRoute>} />
@@ -83,7 +81,6 @@ function App() {
               <Route path="profile" element={<ProfileSettings />} />
               <Route path="settings" element={<BusinessProfileSettings />} />
               <Route path="settings/business-profile" element={<BusinessProfileSettings />} />
-              <Route path="expenses" element={<ProtectedRoute permission="expenses:view"><Expenses /></ProtectedRoute>} />
               <Route path="reports" element={<ProtectedRoute permission="reports:view"><Reports /></ProtectedRoute>} />
               <Route path="purchase-orders" element={<ProtectedRoute permission="purchases:view"><PurchaseOrders /></ProtectedRoute>} />
               <Route path="serial-lookup" element={<ProtectedRoute permission="inventory:view"><SerialLookup /></ProtectedRoute>} />

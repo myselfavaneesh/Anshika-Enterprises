@@ -7,6 +7,7 @@ import {
   createSupplier,
   updateSupplier,
   getSupplierLedger,
+  downloadSupplierLedgerPdf,
   deleteSupplier,
 } from './supplier.controller';
 
@@ -20,5 +21,6 @@ router.post('/', requirePermission('parties:create'), validate(SupplierSchema), 
 router.put('/:id', requirePermission('parties:edit'), validate(SupplierSchema), updateSupplier);
 router.delete('/:id', requirePermission('parties:delete'), deleteSupplier);
 router.get('/:id/ledger', requirePermission('parties:view'), getSupplierLedger);
+router.get('/:id/ledger/pdf', requirePermission('parties:view'), downloadSupplierLedgerPdf);
 
 export default router;

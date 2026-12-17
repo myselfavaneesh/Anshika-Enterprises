@@ -25,10 +25,11 @@ import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { formatCurrency, getEntityId } from '../../core/utils/formatters';
-import type {
-  LedgerFilterType,
-  LedgerPresetType,
-  PartyLedgerController,
+import {
+  getLedgerEntryAmounts,
+  type LedgerFilterType,
+  type LedgerPresetType,
+  type PartyLedgerController,
 } from '../../controllers/usePartyLedgerController';
 import { PartyLedgerPaymentDialogs } from './PartyLedgerPaymentDialogs';
 import { PartyLedgerStatementModal } from './PartyLedgerStatementModal';
@@ -55,18 +56,6 @@ export function PartyLedgerView({ ctrl }: { ctrl: PartyLedgerController }) {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      <style>{`
-        @media print {
-          body * { visibility: hidden; }
-          #printable-account-statement, #printable-account-statement * { visibility: visible; }
-          #printable-account-statement {
-            position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 20px;
-            background: white !important; color: black !important;
-          }
-          .no-print { display: none !important; }
-        }
-      `}</style>
-
       {/* Top Navigation & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -376,8 +365,7 @@ export function PartyLedgerView({ ctrl }: { ctrl: PartyLedgerController }) {
                 ctrl.filteredLedger.map((entry: any) => {
                   const eid = getEntityId(entry);
                   const isPayment = entry.type === 'PAYMENT';
-                  const billAmount = !isPayment ? Number(entry.grandTotal || 0) : 0;
-                  const paidAmount = isPayment ? Number(entry.amount || 0) : 0;
+                  const { dr: billAmount, cr: paidAmount } = getLedgerEntryAmounts(entry, isCustomer);
 
                   const description = isPayment
                     ? `Payment ${entry.paymentType === 'MONEY_IN' ? 'Received' : 'Disbursed'} via ${

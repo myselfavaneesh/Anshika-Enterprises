@@ -1,7 +1,8 @@
 import { renderHtmlToPdfBuffer } from './pdfBrowser';
 import { formatPaymentMode, getTemplateHTML } from './invoiceTemplate';
+import { getStatementTemplateHTML, type StatementPdfInput } from './statementTemplate';
 
-export { formatPaymentMode, getTemplateHTML };
+export { formatPaymentMode, getTemplateHTML, getStatementTemplateHTML };
 
 export const generateInvoicePDF = async (
   sale: any,
@@ -20,5 +21,10 @@ export const generateQuotationPDF = async (
   companyInfo?: any
 ): Promise<Buffer> => {
   const html = getTemplateHTML('QUOTATION', quotation, items, customer, companyInfo);
+  return renderHtmlToPdfBuffer(html);
+};
+
+export const generateStatementPDF = async (input: StatementPdfInput): Promise<Buffer> => {
+  const html = getStatementTemplateHTML(input);
   return renderHtmlToPdfBuffer(html);
 };

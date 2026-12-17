@@ -28,6 +28,17 @@ function createPartyModel<T>(endpoint: string) {
       const res = await apiClient.get(`${endpoint}/${id}/ledger`, { params });
       return res.data;
     },
+
+    async downloadLedgerPdf(
+      id: string,
+      params?: { startDate?: string; endDate?: string; typeFilter?: string; search?: string }
+    ): Promise<Blob> {
+      const res = await apiClient.get(`${endpoint}/${id}/ledger/pdf`, {
+        params,
+        responseType: 'blob',
+      });
+      return new Blob([res.data], { type: 'application/pdf' });
+    },
   };
 }
 

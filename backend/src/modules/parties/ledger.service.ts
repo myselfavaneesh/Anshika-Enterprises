@@ -3,6 +3,8 @@ import prisma, { withTransaction } from '../../core/database/prisma';
 import { BadRequestError, NotFoundError } from '../../core/database/errors';
 import { parseDateRange } from '../../core/database/pagination';
 import { mapEntityId } from '../../shared/utils/mapper';
+import { BusinessProfileService } from '../settings/businessProfile.service';
+import { generateStatementPDF } from '../documents/pdf/pdfGenerator';
 
 export interface CustomerLedgerEntry {
   _id: string;
@@ -82,6 +84,53 @@ export function computeSupplierRunningBalances(
   });
 }
 
+export function computeBaseOpeningBalance(
+  currentOutstandingBalance: number,
+  allTimeBillsTotal: number,
+  allTimeReducePaymentsTotal: number,
+  allTimeIncreasePaymentsTotal: number = 0
+): number {
+  const allTimeTrackedNet =
+    allTimeBillsTotal - allTimeReducePaymentsTotal + allTimeIncreasePaymentsTotal;
+  return Number((Number(currentOutstandingBalance || 0) - allTimeTrackedNet).toFixed(2));
+}
+
+function summarizeGroupedPayments(
+  grouped: Array<{ type: string; _sum: { amount: any } }> | null,
+  reduceType: 'MONEY_IN' | 'MONEY_OUT'
+): { reduceTotal: number; increaseTotal: number } {
+  let reduceTotal = 0;
+  let increaseTotal = 0;
+  if (!grouped) return { reduceTotal, increaseTotal };
+
+  for (const grp of grouped) {
+    const amt = Number(grp._sum.amount || 0);
+    if (grp.type === reduceType) {
+      reduceTotal += amt;
+    } else {
+      increaseTotal += amt;
+    }
+  }
+  return { reduceTotal, increaseTotal };
+}
+
+function summarizeRawPayments(
+  payments: Array<{ type: string; amount: any }>,
+  reduceType: 'MONEY_IN' | 'MONEY_OUT'
+): { reduceTotal: number; increaseTotal: number } {
+  let reduceTotal = 0;
+  let increaseTotal = 0;
+  for (const p of payments) {
+    const amt = Number(p.amount || 0);
+    if (p.type === reduceType) {
+      reduceTotal += amt;
+    } else {
+      increaseTotal += amt;
+    }
+  }
+  return { reduceTotal, increaseTotal };
+}
+
 export interface RecordPaymentInput {
   entityType: 'CUSTOMER' | 'SUPPLIER';
   entityId: string;
@@ -102,7 +151,15 @@ export class LedgerService {
     const dateRange = parseDateRange(startDate, endDate);
     const createdAtFilter = dateRange ? { createdAt: dateRange } : {};
 
-    const [customer, salesRaw, paymentsRaw, priorSalesAgg, priorPaymentsGrouped] = await Promise.all([
+    const [
+      customer,
+      salesRaw,
+      paymentsRaw,
+      priorSalesAgg,
+      priorPaymentsGrouped,
+      allSalesAgg,
+      allPaymentsGrouped,
+    ] = await Promise.all([
       prisma.customer.findUnique({
         where: { id: customerId },
         select: {
@@ -161,21 +218,41 @@ export class LedgerService {
             _sum: { amount: true },
           })
         : Promise.resolve(null),
+      dateRange
+        ? prisma.sale.aggregate({
+            where: { customerId, deletedAt: null },
+            _sum: { grandTotal: true },
+          })
+        : Promise.resolve(null),
+      dateRange
+        ? prisma.payment.groupBy({
+            by: ['type'],
+            where: { entityId: customerId, entityType: 'CUSTOMER', deletedAt: null },
+            _sum: { amount: true },
+          })
+        : Promise.resolve(null),
     ]);
 
     if (!customer) return null;
 
-    let openingBalance = 0;
-    if (priorSalesAgg) {
-      openingBalance += Number(priorSalesAgg._sum.grandTotal || 0);
-    }
-    if (priorPaymentsGrouped) {
-      for (const grp of priorPaymentsGrouped) {
-        const amt = Number(grp._sum.amount || 0);
-        openingBalance += grp.type === 'MONEY_IN' ? -amt : amt;
-      }
-    }
-    openingBalance = Number(openingBalance.toFixed(2));
+    const allSalesTotal = dateRange
+      ? Number(allSalesAgg?._sum.grandTotal || 0)
+      : salesRaw.reduce((sum, s) => sum + Number(s.grandTotal || 0), 0);
+    const allPaymentSummary = dateRange
+      ? summarizeGroupedPayments(allPaymentsGrouped, 'MONEY_IN')
+      : summarizeRawPayments(paymentsRaw, 'MONEY_IN');
+
+    const baseOpeningBalance = computeBaseOpeningBalance(
+      Number(customer.outstandingBalance || 0),
+      allSalesTotal,
+      allPaymentSummary.reduceTotal,
+      allPaymentSummary.increaseTotal
+    );
+
+    const priorPayments = summarizeGroupedPayments(priorPaymentsGrouped, 'MONEY_IN');
+    const priorNet =
+      Number(priorSalesAgg?._sum.grandTotal || 0) - priorPayments.reduceTotal + priorPayments.increaseTotal;
+    const openingBalance = Number((baseOpeningBalance + priorNet).toFixed(2));
 
     const sales: CustomerLedgerEntry[] = salesRaw.map((sale) => {
       const items = sale.saleItems.map((item: any) => {
@@ -217,8 +294,11 @@ export class LedgerService {
 
     const totalDebit = Number(
       filteredEntries
-        .filter((e) => e.type === 'SALE')
-        .reduce((sum, e) => sum + Number(e.grandTotal || 0), 0)
+        .reduce((sum, e) => {
+          if (e.type === 'SALE') return sum + Number(e.grandTotal || 0);
+          if (e.type === 'PAYMENT' && e.paymentType === 'MONEY_OUT') return sum + Number(e.amount || 0);
+          return sum;
+        }, 0)
         .toFixed(2)
     );
 
@@ -247,7 +327,15 @@ export class LedgerService {
     const dateRange = parseDateRange(startDate, endDate);
     const createdAtFilter = dateRange ? { createdAt: dateRange } : {};
 
-    const [supplier, purchasesRaw, paymentsRaw, priorPurchasesAgg, priorPaymentsGrouped] = await Promise.all([
+    const [
+      supplier,
+      purchasesRaw,
+      paymentsRaw,
+      priorPurchasesAgg,
+      priorPaymentsGrouped,
+      allPurchasesAgg,
+      allPaymentsGrouped,
+    ] = await Promise.all([
       prisma.supplier.findUnique({
         where: { id: supplierId },
         select: {
@@ -306,21 +394,41 @@ export class LedgerService {
             _sum: { amount: true },
           })
         : Promise.resolve(null),
+      dateRange
+        ? prisma.purchase.aggregate({
+            where: { supplierId, deletedAt: null },
+            _sum: { grandTotal: true },
+          })
+        : Promise.resolve(null),
+      dateRange
+        ? prisma.payment.groupBy({
+            by: ['type'],
+            where: { entityId: supplierId, entityType: 'SUPPLIER', deletedAt: null },
+            _sum: { amount: true },
+          })
+        : Promise.resolve(null),
     ]);
 
     if (!supplier) return null;
 
-    let openingBalance = 0;
-    if (priorPurchasesAgg) {
-      openingBalance += Number(priorPurchasesAgg._sum.grandTotal || 0);
-    }
-    if (priorPaymentsGrouped) {
-      for (const grp of priorPaymentsGrouped) {
-        const amt = Number(grp._sum.amount || 0);
-        openingBalance += grp.type === 'MONEY_OUT' ? -amt : amt;
-      }
-    }
-    openingBalance = Number(openingBalance.toFixed(2));
+    const allPurchasesTotal = dateRange
+      ? Number(allPurchasesAgg?._sum.grandTotal || 0)
+      : purchasesRaw.reduce((sum, p) => sum + Number(p.grandTotal || 0), 0);
+    const allPaymentSummary = dateRange
+      ? summarizeGroupedPayments(allPaymentsGrouped, 'MONEY_OUT')
+      : summarizeRawPayments(paymentsRaw, 'MONEY_OUT');
+
+    const baseOpeningBalance = computeBaseOpeningBalance(
+      Number(supplier.outstandingBalance || 0),
+      allPurchasesTotal,
+      allPaymentSummary.reduceTotal,
+      allPaymentSummary.increaseTotal
+    );
+
+    const priorPayments = summarizeGroupedPayments(priorPaymentsGrouped, 'MONEY_OUT');
+    const priorNet =
+      Number(priorPurchasesAgg?._sum.grandTotal || 0) - priorPayments.reduceTotal + priorPayments.increaseTotal;
+    const openingBalance = Number((baseOpeningBalance + priorNet).toFixed(2));
 
     const purchases: SupplierLedgerEntry[] = purchasesRaw.map((purchase) => {
       const items = purchase.purchaseItems.map((item: any) => {
@@ -362,8 +470,11 @@ export class LedgerService {
 
     const totalDebit = Number(
       filteredEntries
-        .filter((e) => e.type === 'PURCHASE')
-        .reduce((sum, e) => sum + Number(e.grandTotal || 0), 0)
+        .reduce((sum, e) => {
+          if (e.type === 'PURCHASE') return sum + Number(e.grandTotal || 0);
+          if (e.type === 'PAYMENT' && e.paymentType === 'MONEY_IN') return sum + Number(e.amount || 0);
+          return sum;
+        }, 0)
         .toFixed(2)
     );
 
@@ -389,16 +500,27 @@ export class LedgerService {
   }
 
   static async getRawEntityLedger(entityId: string, entityType: 'CUSTOMER' | 'SUPPLIER') {
-    const [payments, invoices] = await Promise.all([
+    const isCustomer = entityType === 'CUSTOMER';
+    const [party, payments, invoices] = await Promise.all([
+      isCustomer
+        ? prisma.customer.findUnique({ where: { id: entityId }, select: { outstandingBalance: true } })
+        : prisma.supplier.findUnique({ where: { id: entityId }, select: { outstandingBalance: true } }),
       prisma.payment.findMany({
         where: { entityId, entityType, deletedAt: null },
       }),
-      entityType === 'CUSTOMER'
+      isCustomer
         ? prisma.sale.findMany({ where: { customerId: entityId, deletedAt: null } })
         : prisma.purchase.findMany({ where: { supplierId: entityId, deletedAt: null } }),
     ]);
 
-    const isCustomer = entityType === 'CUSTOMER';
+    const allBillsTotal = invoices.reduce((sum: number, inv: any) => sum + Number(inv.grandTotal || 0), 0);
+    const paymentSummary = summarizeRawPayments(payments, isCustomer ? 'MONEY_IN' : 'MONEY_OUT');
+    const baseOpeningBalance = computeBaseOpeningBalance(
+      Number(party?.outstandingBalance || 0),
+      allBillsTotal,
+      paymentSummary.reduceTotal,
+      paymentSummary.increaseTotal
+    );
 
     const allEntries = payments
       .map((p) => ({
@@ -426,7 +548,7 @@ export class LedgerService {
 
     allEntries.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-    let runningBalance = 0;
+    let runningBalance = baseOpeningBalance;
     const ledgerWithBalance = allEntries.map((entry) => {
       runningBalance += isCustomer ? entry.debit - entry.credit : entry.credit - entry.debit;
       return {
@@ -660,5 +782,65 @@ export class LedgerService {
         throw new BadRequestError('Payment already deleted');
       }
     });
+  }
+
+  static async generatePartyStatementPdf(opts: {
+    kind: 'customer' | 'supplier';
+    partyId: string;
+    startDate?: string;
+    endDate?: string;
+    typeFilter?: string;
+    search?: string;
+    tenantId?: string;
+    role?: string;
+  }): Promise<{ partyName: string; buffer: Buffer } | null> {
+    const data =
+      opts.kind === 'customer'
+        ? await this.getCustomerLedger(opts.partyId, opts.startDate, opts.endDate)
+        : await this.getSupplierLedger(opts.partyId, opts.startDate, opts.endDate);
+
+    if (!data) return null;
+
+    const party = opts.kind === 'customer' ? (data as any).customer : (data as any).supplier;
+    const typeFilter = opts.typeFilter || 'ALL';
+    const q = (opts.search || '').toLowerCase().trim();
+
+    const filteredLedger = (data.ledger || []).filter((entry: any) => {
+      if (typeFilter === 'INVOICE' && entry.type === 'PAYMENT') return false;
+      if (typeFilter === 'PAYMENT' && entry.type !== 'PAYMENT') return false;
+      if (q) {
+        const voucher = (entry.invoiceNumber || entry.referenceId || '').toLowerCase();
+        const mode = (entry.paymentMode || '').toLowerCase();
+        const notes = (entry.notes || '').toLowerCase();
+        const items =
+          entry.items
+            ?.map((it: any) => `${it.productId?.name || ''} ${it.serialNumbers?.join(' ') || ''}`)
+            .join(' ')
+            .toLowerCase() || '';
+        return voucher.includes(q) || mode.includes(q) || notes.includes(q) || items.includes(q);
+      }
+      return true;
+    });
+
+    const companyInfo = await BusinessProfileService.getProfile(
+      opts.tenantId || 'default-tenant',
+      opts.role || 'admin',
+      true
+    );
+
+    const buffer = await generateStatementPDF({
+      kind: opts.kind,
+      party,
+      openingBalance: data.openingBalance,
+      closingBalance: data.closingBalance,
+      totalDebit: data.totalDebit,
+      totalCredit: data.totalCredit,
+      startDate: data.startDate,
+      endDate: data.endDate,
+      ledger: filteredLedger,
+      companyInfo,
+    });
+
+    return { partyName: party?.name || 'Party', buffer };
   }
 }

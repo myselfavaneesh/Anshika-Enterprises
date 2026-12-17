@@ -7,7 +7,6 @@ export * from './party.model';
 export * from './sale.model';
 export * from './quotation.model';
 export * from './purchase.model';
-export * from './expense.model';
 export * from './report.model';
 export * from './staff.model';
 export * from './settings.model';

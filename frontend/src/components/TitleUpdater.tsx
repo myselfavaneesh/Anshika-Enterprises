@@ -6,7 +6,6 @@ const routeTitles: Record<string, string> = {
   '/products': 'Products',
   '/categories': 'Categories',
   '/inventory': 'Inventory',
-  '/customers': 'Customers',
   '/parties': 'Parties',
   '/sales': 'Sales',
   '/sales/new': 'New Sale',

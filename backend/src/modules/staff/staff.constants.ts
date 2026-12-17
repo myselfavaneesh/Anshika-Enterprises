@@ -8,7 +8,6 @@ export const ALL_PERMISSIONS = [
   'quotations:view', 'quotations:create', 'quotations:edit', 'quotations:delete',
   'parties:view', 'parties:create', 'parties:edit', 'parties:delete',
   'payments:view', 'payments:create',
-  'expenses:view', 'expenses:create', 'expenses:edit', 'expenses:delete',
   'reports:view',
   'staff:view', 'staff:create', 'staff:edit', 'staff:delete',
 ] as const;
@@ -25,7 +24,6 @@ export const ROLE_PRESETS: Record<string, string[]> = {
     'quotations:view', 'quotations:create', 'quotations:edit',
     'parties:view', 'parties:create', 'parties:edit',
     'payments:view', 'payments:create',
-    'expenses:view', 'expenses:create', 'expenses:edit', 'expenses:delete',
     'reports:view',
   ],
   staff: [

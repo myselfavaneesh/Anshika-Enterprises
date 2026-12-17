@@ -7,6 +7,7 @@ import {
   createCustomer,
   updateCustomer,
   getCustomerLedger,
+  downloadCustomerLedgerPdf,
   deleteCustomer,
 } from './customer.controller';
 
@@ -20,5 +21,6 @@ router.post('/', requirePermission('parties:create'), validate(CustomerSchema), 
 router.put('/:id', requirePermission('parties:edit'), validate(CustomerSchema), updateCustomer);
 router.delete('/:id', requirePermission('parties:delete'), deleteCustomer);
 router.get('/:id/ledger', requirePermission('parties:view'), getCustomerLedger);
+router.get('/:id/ledger/pdf', requirePermission('parties:view'), downloadCustomerLedgerPdf);
 
 export default router;

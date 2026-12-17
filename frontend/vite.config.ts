@@ -14,7 +14,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id: string) {
-          if (id.includes('node_modules/html2pdf.js') || id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
           if (id.includes('node_modules/recharts')) return 'vendor-charts';
           if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
           if (id.includes('node_modules/@radix-ui')) return 'vendor-ui';

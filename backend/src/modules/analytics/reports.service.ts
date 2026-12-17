@@ -79,30 +79,20 @@ export class ReportsService {
       async () => {
         const range = parseDateRange(startDate, endDate);
         const saleWhere = range ? { createdAt: range, deletedAt: null } : { deletedAt: null };
-        const expWhere = range ? { date: range, deletedAt: null } : { deletedAt: null };
 
-        const [sales, expenses] = await Promise.all([
-          prisma.sale.findMany({
-            where: saleWhere,
-            select: {
-              grandTotal: true,
-              productUnits: { select: { purchasePrice: true } },
-              saleItems: {
-                select: {
-                  quantity: true,
-                  product: { select: { trackSerials: true, purchasePrice: true } },
-                },
+        const sales = await prisma.sale.findMany({
+          where: saleWhere,
+          select: {
+            grandTotal: true,
+            productUnits: { select: { purchasePrice: true } },
+            saleItems: {
+              select: {
+                quantity: true,
+                product: { select: { trackSerials: true, purchasePrice: true } },
               },
             },
-          }),
-          prisma.expense.findMany({
-            where: expWhere,
-            select: {
-              amount: true,
-              category: { select: { name: true } },
-            },
-          }),
-        ]);
+          },
+        });
 
         let totalRevenue = 0;
         let totalCOGS = 0;
@@ -116,28 +106,13 @@ export class ReportsService {
           totalCOGS += grandTotal - profit;
         }
 
-        let totalExpenses = 0;
-        const expenseBreakdown = new Map<string, number>();
-
-        for (const exp of expenses) {
-          const amt = Number(exp.amount || 0);
-          totalExpenses += amt;
-          const catName = exp.category?.name || 'Uncategorized';
-          expenseBreakdown.set(catName, (expenseBreakdown.get(catName) || 0) + amt);
-        }
-
-        const netProfit = grossProfit - totalExpenses;
+        const netProfit = grossProfit;
 
         return {
           totalRevenue: Number(totalRevenue.toFixed(2)),
           totalCOGS: Number(totalCOGS.toFixed(2)),
           grossProfit: Number(grossProfit.toFixed(2)),
-          totalExpenses: Number(totalExpenses.toFixed(2)),
           netProfit: Number(netProfit.toFixed(2)),
-          expenseBreakdown: Array.from(expenseBreakdown.entries()).map(([name, amount]) => ({
-            name,
-            amount: Number(amount.toFixed(2)),
-          })),
         };
       },
       { ttlSeconds: REPORTS_CACHE_TTL_SECONDS, tags: ['reports'] }

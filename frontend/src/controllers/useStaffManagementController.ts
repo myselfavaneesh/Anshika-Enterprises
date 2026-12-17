@@ -90,15 +90,6 @@ export const PERMISSION_MODULES = [
     ],
   },
   {
-    module: 'Expenses',
-    permissions: [
-      { key: 'expenses:view', label: 'View', icon: '👁️' },
-      { key: 'expenses:create', label: 'Create', icon: '➕' },
-      { key: 'expenses:edit', label: 'Edit', icon: '✏️' },
-      { key: 'expenses:delete', label: 'Delete', icon: '🗑️' },
-    ],
-  },
-  {
     module: 'Reports',
     permissions: [{ key: 'reports:view', label: 'View Reports', icon: '📈' }],
   },

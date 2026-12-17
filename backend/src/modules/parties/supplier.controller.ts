@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { asyncHandler } from '../../core/http/asyncHandler';
+import { AuthRequest } from '../../core/security/auth.middleware';
 import { NotFoundError } from '../../core/database/errors';
 import { SupplierSchema } from './party.validator';
 import { PartyService } from './party.service';
@@ -29,6 +30,27 @@ export const getSupplierLedger = asyncHandler(async (req: Request, res: Response
     throw new NotFoundError('Supplier not found');
   }
   res.json(result);
+});
+
+export const downloadSupplierLedgerPdf = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
+  const { startDate, endDate, typeFilter, search } = req.query as Record<string, string | undefined>;
+  const result = await LedgerService.generatePartyStatementPdf({
+    kind: 'supplier',
+    partyId: req.params.id as string,
+    startDate,
+    endDate,
+    typeFilter,
+    search,
+    tenantId: req.user?.tenantId,
+    role: req.user?.role,
+  });
+  if (!result) {
+    throw new NotFoundError('Supplier not found');
+  }
+  const safeName = result.partyName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeName}_Account_Statement.pdf"`);
+  res.send(result.buffer);
 });
 
 export const deleteSupplier = asyncHandler(async (req: Request, res: Response): Promise<void> => {

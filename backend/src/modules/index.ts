@@ -12,7 +12,6 @@ import saleRoutes from './sales/sale.routes';
 import purchaseRoutes from './purchases/purchase.routes';
 import purchaseOrderRoutes from './purchases/purchaseOrder.routes';
 import quotationRoutes from './quotations/quotation.routes';
-import expenseRoutes from './expenses/expense.routes';
 import dashboardRoutes from './analytics/dashboard.routes';
 import reportsRoutes from './analytics/reports.routes';
 import publicRoutes from './documents/public.routes';
@@ -40,7 +39,6 @@ export function registerModules(app: Express): void {
   app.use('/api/purchase-orders', purchaseOrderRoutes);
 
   app.use('/api/quotations', quotationRoutes);
-  app.use('/api/expenses', expenseRoutes);
 
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/reports', reportsRoutes);
