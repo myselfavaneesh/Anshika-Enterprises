@@ -62,20 +62,38 @@ export function InvoicePrintTab({ ctrl }: { ctrl: BusinessProfileController }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border">
-          <input
-            type="checkbox"
-            id="showBankDetails"
-            checked={ctrl.showBankDetails}
-            onChange={(e) => {
-              ctrl.setShowBankDetails(e.target.checked);
-              ctrl.setIsDirty(true);
-            }}
-            className="rounded border-slate-300 text-indigo-600 h-4 w-4"
-          />
-          <label htmlFor="showBankDetails" className="text-xs font-medium cursor-pointer">
-            Display Bank Account &amp; IFSC details at the bottom of printed invoices
-          </label>
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border">
+            <input
+              type="checkbox"
+              id="showBankDetails"
+              checked={ctrl.showBankDetails}
+              onChange={(e) => {
+                ctrl.setShowBankDetails(e.target.checked);
+                ctrl.setIsDirty(true);
+              }}
+              className="rounded border-slate-300 text-indigo-600 h-4 w-4"
+            />
+            <label htmlFor="showBankDetails" className="text-xs font-medium cursor-pointer">
+              Display Bank Account &amp; IFSC details at the bottom of printed invoices
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border">
+            <input
+              type="checkbox"
+              id="showSignature"
+              checked={ctrl.showSignature}
+              onChange={(e) => {
+                ctrl.setShowSignature(e.target.checked);
+                ctrl.setIsDirty(true);
+              }}
+              className="rounded border-slate-300 text-indigo-600 h-4 w-4"
+            />
+            <label htmlFor="showSignature" className="text-xs font-medium cursor-pointer">
+              Display Shop Stamp / Authorized Signatory at the bottom of printed invoices
+            </label>
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -97,7 +115,7 @@ export function InvoicePrintTab({ ctrl }: { ctrl: BusinessProfileController }) {
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="text-xs font-semibold block mb-2">Authorized Signatory / Seal Image</label>
           <div className="flex items-center gap-4">
-            <div className="w-28 h-16 rounded-xl border bg-slate-50 dark:bg-slate-900 flex items-center justify-center overflow-hidden p-1 shadow-sm">
+            <div className="w-36 h-20 rounded-xl border bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden p-1.5 shadow-sm">
               {ctrl.signatureUrl ? (
                 <img src={ctrl.signatureUrl} alt="Signature" className="w-full h-full object-contain" />
               ) : (

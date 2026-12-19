@@ -122,6 +122,7 @@ export const UpdateBusinessProfileSchema = z.object({
   signatureUrl: z.string().optional().nullable(),
   defaultPrintSize: z.enum(['A4', '80MM', '58MM']).default('A4'),
   showBankDetails: z.boolean().default(true),
+  showSignature: z.boolean().default(true),
 
   branches: z.array(
     z.object({

@@ -108,6 +108,7 @@ export function useBusinessProfileController() {
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [defaultPrintSize, setDefaultPrintSize] = useState('A4');
   const [showBankDetails, setShowBankDetails] = useState(true);
+  const [showSignature, setShowSignature] = useState(true);
 
   // Branches
   const [branches, setBranches] = useState<BranchItem[]>([]);
@@ -175,6 +176,7 @@ export function useBusinessProfileController() {
       setSignatureUrl(data.signatureUrl || null);
       setDefaultPrintSize(data.defaultPrintSize || 'A4');
       setShowBankDetails(data.showBankDetails !== false);
+      setShowSignature(data.showSignature !== false);
 
       setBranches(Array.isArray(data.branches) ? data.branches : []);
       setCompletionPercentage(data.completionPercentage || 0);
@@ -283,6 +285,7 @@ export function useBusinessProfileController() {
         signatureUrl,
         defaultPrintSize,
         showBankDetails,
+        showSignature,
         branches,
       };
 
@@ -409,6 +412,8 @@ export function useBusinessProfileController() {
     setDefaultPrintSize,
     showBankDetails,
     setShowBankDetails,
+    showSignature,
+    setShowSignature,
     branches,
     newBranch,
     setNewBranch,

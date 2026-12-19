@@ -104,6 +104,38 @@ describe('SQL Security, Error Translation, Staff Shielding & Atomic Concurrency 
       expect(html).not.toContain('<img src=x onerror=alert(1)>');
       expect(html).toContain('&lt;script&gt;evil()&lt;/script&gt;');
     });
+
+    it('renders safe raster data URL signatureUrl and blocks unsafe SVG/XSS signature payloads', () => {
+      const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      const safeHtml = getTemplateHTML(
+        'TAX INVOICE',
+        { invoiceNumber: 'INV-2', grandTotal: 500 },
+        [],
+        { name: 'Customer' },
+        { businessName: 'Anshika Enterprises', signatureUrl: validPng }
+      );
+      expect(safeHtml).toContain(`src="${validPng}"`);
+      expect(safeHtml).toContain('alt="Authorised Signatory"');
+
+      const unsafeHtml = getTemplateHTML(
+        'TAX INVOICE',
+        { invoiceNumber: 'INV-3', grandTotal: 500 },
+        [],
+        { name: 'Customer' },
+        { businessName: 'Anshika Enterprises', signatureUrl: 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+' }
+      );
+      expect(unsafeHtml).not.toContain('image/svg+xml');
+      expect(unsafeHtml).not.toContain('alt="Authorised Signatory"');
+
+      const hiddenHtml = getTemplateHTML(
+        'TAX INVOICE',
+        { invoiceNumber: 'INV-4', grandTotal: 500 },
+        [],
+        { name: 'Customer' },
+        { businessName: 'Anshika Enterprises', signatureUrl: validPng, showSignature: false }
+      );
+      expect(hiddenHtml).not.toContain('alt="Authorised Signatory"');
+    });
   });
 
   describe('Zero-Leak Staff Shielding', () => {

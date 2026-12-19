@@ -3,6 +3,15 @@ import { numberToWords } from './numberToWords';
 
 const SHOP_STATE_CODE = '09';
 
+function sanitizeSignatureSrc(src: unknown): string | null {
+  if (typeof src !== 'string') return null;
+  const trimmed = src.trim();
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
 export const formatPaymentMode = (mode: string): string => {
   if (!mode) return 'Payment';
   if (mode === 'SCRAP') return 'Scrap (Old Battery)';
@@ -57,6 +66,9 @@ export const getTemplateHTML = (
     companyInfo?.invoiceFooterTerms ||
     `We declare that this ${type === 'QUOTATION' ? 'quotation' : 'invoice'} shows the actual price of the goods described and that all particulars are true and correct.`;
   const showBank = companyInfo?.showBankOnInvoice !== false;
+  const showSignature =
+    companyInfo?.showSignature !== false && companyInfo?.showSignatureOnInvoice !== false;
+  const compSignature = showSignature ? sanitizeSignatureSrc(companyInfo?.signatureUrl) : null;
 
   const customerStateCode = customer?.stateCode || data?.placeOfSupplyCode || compStateCode;
   const isInterState = customerStateCode !== compStateCode;
@@ -629,7 +641,12 @@ export const getTemplateHTML = (
           <div style="margin-top: 30px;">Customer's Signature</div>
         </td>
         <td style="width: 50%; padding: 6px; text-align: right; vertical-align: bottom;">
-          <div style="font-weight: bold; margin-bottom: 30px;">for ${escapeHtml(compName.toUpperCase())}</div>
+          <div style="font-weight: bold; margin-bottom: ${compSignature ? '4px' : '30px'};">for ${escapeHtml(compName.toUpperCase())}</div>
+          ${
+            compSignature
+              ? `<div style="margin: 2px 0 4px 0;"><img src="${compSignature}" alt="Authorised Signatory" style="height: 56px; width: auto; max-width: 195px; object-fit: contain; display: inline-block;" /></div>`
+              : ''
+          }
           <div style="font-weight: 600;">Authorised Signatory</div>
         </td>
       </tr>

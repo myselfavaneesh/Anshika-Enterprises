@@ -253,6 +253,7 @@ export interface BusinessProfile {
   signatureUrl?: string;
   defaultPrintSize: 'A4' | '80MM' | '58MM';
   showBankDetails: boolean;
+  showSignature: boolean;
   branches?: Array<{ id: string; name: string; address?: string; phone?: string; gstin?: string }>;
   needsReverification?: boolean;
   completionPercentage?: number;

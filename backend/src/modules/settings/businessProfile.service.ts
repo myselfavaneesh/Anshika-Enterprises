@@ -90,6 +90,7 @@ export class BusinessProfileService {
               startingNumber: 1,
               defaultPrintSize: 'A4',
               showBankDetails: true,
+              showSignature: true,
               termsAndConditions:
                 '1. Goods once sold will not be taken back without original invoice.\n2. Warranty as per manufacturer terms.\n3. Subject to local jurisdiction.',
             },

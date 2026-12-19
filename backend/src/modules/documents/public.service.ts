@@ -25,6 +25,7 @@ function mapPublicCompany(profile: any, decryptAccountForPdf: boolean) {
       accountNumber,
       invoiceFooterTerms: profile.termsAndConditions,
       showBankOnInvoice: profile.showBankDetails,
+      showSignatureOnInvoice: profile.showSignature,
     };
   }
 
@@ -60,6 +61,7 @@ function mapPublicCompany(profile: any, decryptAccountForPdf: boolean) {
     signatureUrl: profile.signatureUrl,
     invoiceFooterTerms: profile.termsAndConditions,
     showBankOnInvoice: profile.showBankDetails,
+    showSignatureOnInvoice: profile.showSignature,
   };
 }
 

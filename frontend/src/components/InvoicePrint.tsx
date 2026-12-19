@@ -22,7 +22,9 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
   const compIfsc = companyInfo?.ifscCode || 'UBIN0535974';
   const compUpi = companyInfo?.upiId || '';
   const compTerms = companyInfo?.termsAndConditions || `We declare that this ${type === 'QUOTATION' ? 'quotation' : 'invoice'} shows the actual price of the goods described and that all particulars are true and correct.`;
-  const compSignature = companyInfo?.signatureUrl || null;
+  const showSignature =
+    companyInfo?.showSignature !== false && companyInfo?.showSignatureOnInvoice !== false;
+  const compSignature = showSignature ? (companyInfo?.signatureUrl || null) : null;
   const compLogo = companyInfo?.logoUrl || null;
   const compQr = companyInfo?.qrCodeUrl || null;
   const showBank = companyInfo?.showBankDetails !== false;
@@ -665,7 +667,11 @@ const InvoicePrint: React.FC<InvoicePrintProps> = ({ type, data, companyInfo }) 
           <p className="font-bold text-right text-xs uppercase">for {compName}</p>
           <div className="flex flex-col items-end">
             {compSignature && (
-              <img src={compSignature} alt="Authorized Signature" className="h-10 object-contain mb-1" />
+              <img
+                src={compSignature}
+                alt="Authorized Signature"
+                className="h-14 w-auto max-w-[200px] object-contain my-1"
+              />
             )}
             <p className="text-[11px] text-right font-medium">Authorised Signatory</p>
           </div>

@@ -552,6 +552,7 @@ model BusinessProfile {
   signatureUrl            String?  @db.Text
   defaultPrintSize        String   @default("A4") // A4, 80MM, 58MM
   showBankDetails         Boolean  @default(true)
+  showSignature           Boolean  @default(true)
 
   // Multi-Branch Integration
   branches                Json     @default("[]") // Array of { id, name, address, phone, gstin }
