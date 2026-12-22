@@ -237,4 +237,93 @@ describe('SaleService Batching & N+1 Elimination Tests', () => {
     mockTx.sale.findFirst.mockResolvedValue(null);
     await expect(SaleService.deleteSale('already-deleted-sale')).rejects.toThrow('Sale not found');
   });
+
+  it('does not trigger false payload tampering on 17-item combos with high-wattage solar panels', async () => {
+    const comboId = 'combo-1797924336142';
+    const itemsSpec = [
+      { id: 'p1', qty: 3, w: 0 },
+      { id: 'p2', qty: 4, w: 0 },
+      { id: 'p3', qty: 2, w: 0 },
+      { id: 'p4', qty: 2, w: 0 },
+      { id: 'p5', qty: 8, w: 0 },
+      { id: 'p6', qty: 8, w: 0 },
+      { id: 'p7', qty: 10, w: 0 },
+      { id: 'p8', qty: 40, w: 0 },
+      { id: 'p9', qty: 25, w: 0 },
+      { id: 'p10', qty: 26, w: 0 },
+      { id: 'p11', qty: 1, w: 0 },
+      { id: 'p12', qty: 3, w: 0 },
+      { id: 'p13', qty: 1, w: 0 },
+      { id: 'p14', qty: 5, w: 0 },
+      { id: 'p15', qty: 3, w: 0 },
+      { id: 'p16', qty: 1, w: 0 },
+      { id: 'p17-panel', qty: 6, w: 595 },
+    ];
+
+    mockTx.product.findMany.mockResolvedValue(
+      itemsSpec.map((it) => ({
+        id: it.id,
+        name: it.id,
+        trackSerials: false,
+        gstRate: 18,
+        isGstInclusive: true,
+        sellingPrice: 0,
+        wattage: it.w,
+        unit: 'PC',
+        hsnCode: null,
+      }))
+    );
+    mockTx.customer.findFirst.mockResolvedValue({
+      id: 'cust-combo',
+      creditLimit: null,
+      outstandingBalance: 0,
+    });
+    mockTx.productUnit.findMany.mockResolvedValue([]);
+    mockTx.inventory.findMany.mockResolvedValue(
+      itemsSpec.map((it) => ({ productId: it.id, quantity: 100 }))
+    );
+    mockTx.inventory.updateMany.mockResolvedValue({ count: 1 });
+    mockTx.inventoryTransaction.createMany.mockResolvedValue({ count: 17 });
+    mockTx.saleItem.createMany.mockResolvedValue({ count: 17 });
+    mockTx.sale.create.mockImplementation(async ({ data }: any) => ({
+      id: 'sale-combo-ok',
+      invoiceNumber: data.invoiceNumber,
+      grandTotal: data.grandTotal,
+      subtotal: data.subtotal,
+    }));
+
+    const created = await SaleService.createSale({
+      customerId: 'cust-combo',
+      invoiceType: 'COMPOSITION',
+      comboGroups: [{ internalId: comboId, name: 'Combo Package', totalPrice: 173500, isGstInclusive: true }],
+      items: itemsSpec.map((it) => ({
+        productId: it.id,
+        quantity: it.qty,
+        unitPrice: 0,
+        taxableUnitPrice: 0,
+        taxableTotalPrice: 0,
+        totalPrice: 0,
+        gstRate: 0,
+        cgstAmount: 0,
+        sgstAmount: 0,
+        igstAmount: 0,
+        wattage: it.w,
+        serialNumbers: [],
+        comboGroupId: comboId,
+      })),
+      subtotal: 173500,
+      discount: 0,
+      taxableAmount: 173500,
+      taxRate: 0,
+      taxAmount: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+      roundOff: 0,
+      grandTotal: 173500,
+    });
+
+    expect(created.grandTotal).toBe(173500);
+    expect(created.subtotal).toBe(173500);
+  });
 });

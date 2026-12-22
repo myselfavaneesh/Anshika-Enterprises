@@ -136,7 +136,7 @@ export function allocateComboItems(
     allocatedSum += allocatedPrice;
 
     const calcQty = (item.wattage || 0) > 0 ? item.quantity * item.wattage! : item.quantity;
-    const unitPrice = calcQty > 0 ? Number((allocatedPrice / calcQty).toFixed(2)) : 0;
+    const unitPrice = calcQty > 0 ? Number((allocatedPrice / calcQty).toFixed(4)) : 0;
 
     const taxResult = calculateLineTax({
       unitPrice: allocatedPrice,

@@ -146,6 +146,19 @@ function computeExpectedSaleTotals(
     const comboGroup = item.comboGroupId ? comboGroupMap.get(item.comboGroupId) : undefined;
     const isLineInclusive = comboGroup ? Boolean(comboGroup.isGstInclusive) : Boolean(product.isGstInclusive ?? true);
     const trueGstRate = isTaxExempt ? 0 : Number(product.gstRate) || 0;
+
+    if (comboGroup) {
+      // Combo lines are already allocated server-side by applyComboAllocations;
+      // use exact allocated totals to avoid unit-rate rounding drift on high-wattage items.
+      const lineTaxable = Number(item.taxableTotalPrice ?? item.totalPrice ?? 0);
+      const lineTax = isTaxExempt
+        ? 0
+        : Number(item.cgstAmount || 0) + Number(item.sgstAmount || 0) + Number(item.igstAmount || 0);
+      preDiscountTaxable += lineTaxable;
+      preDiscountTax += lineTax;
+      continue;
+    }
+
     const calculatedQty = (product.wattage || 0) > 0 ? item.quantity * product.wattage : item.quantity;
     const rawLineTotal = item.unitPrice * calculatedQty;
 
